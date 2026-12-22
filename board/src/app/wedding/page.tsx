@@ -70,6 +70,7 @@ export default async function Wedding() {
             </ul></div>
         </div>
         <div className="card p-5 sm:p-6"><h3 className="mb-4 text-lg font-bold">ตัวช่วยร่างข้อความการ์ดเชิญ</h3><InvitationGenerator /></div>
+        <p className="no-print mt-3 text-center text-sm"><Link href="/invitations" className="font-semibold text-brand underline">สร้างการ์ดเชิญออนไลน์ แชร์ทาง LINE และรับตอบรับ →</Link></p>
       </section>
 
       <section aria-labelledby="photo" className="space-y-4">

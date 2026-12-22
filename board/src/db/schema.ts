@@ -167,3 +167,30 @@ export const weddingPlans = board.table('wedding_plans', {
   version: integer('version').notNull().default(1), // optimistic concurrency: bumped on every save
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ───────── Online wedding invitations (shareable link + RSVP) ─────────
+export const invitations = board.table('invitations', {
+  id: serial('id').primaryKey(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  slug: text('slug').notNull().unique(),   // unguessable public id
+  groom: text('groom').notNull(),
+  bride: text('bride').notNull(),
+  eventDate: text('event_date').notNull(), // YYYY-MM-DD
+  eventTime: text('event_time').notNull().default(''),
+  venue: text('venue').notNull(),
+  mapUrl: text('map_url').notNull().default(''),
+  message: text('message').notNull().default(''),
+  theme: text('theme').notNull().default('rose'),
+  rsvpOpen: boolean('rsvp_open').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('invitations_owner_idx').on(t.ownerId)]);
+
+export const invitationRsvps = board.table('invitation_rsvps', {
+  id: serial('id').primaryKey(),
+  invitationId: integer('invitation_id').notNull().references(() => invitations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  attending: boolean('attending').notNull(),
+  guests: integer('guests').notNull().default(1),
+  note: text('note').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('rsvps_inv_idx').on(t.invitationId)]);
