@@ -19,6 +19,12 @@ npm run start:tunnel          # http://127.0.0.1:3000
 รันค้างไว้ถาวรด้วย pm2: `npx pm2 start npm --name board -- run start:tunnel && npx pm2 save`
 
 ## 2.1) อัปเดตเวอร์ชันใหม่ (ทำทุกครั้งที่มีฟีเจอร์ใหม่)
+**ทางลัด (ยังไม่ได้ทดสอบบน Windows จริง — ครั้งแรกให้ดูผลทีละขั้น):**
+```
+powershell -ExecutionPolicy Bypass -File scripts\update.ps1
+```
+สคริปต์ตรวจก่อนว่ามี `NEXT_PUBLIC_SITE_URL` ใน `.env.local` และถามว่าสำรอง DB แล้วหรือยัง จากนั้นรัน `git pull`, `npm install`, `db:migrate`, `build` ตามลำดับ **หยุดทันทีที่ขั้นไหนล้ม** แล้วรีสตาร์ตด้วย pm2 และรัน smoke test ให้ ถ้าไม่ได้ใช้ pm2 จะบอกให้ Ctrl+C แล้วรัน `npm run start:tunnel` เอง (ใส่ `-Yes` เพื่อข้ามคำถามสำรอง DB) หรือจะรันทีละบรรทัดตามด้านล่างก็ได้
+
 PowerShell บน Windows ไม่รองรับ `&&` ให้รันทีละบรรทัดในโฟลเดอร์ `board`:
 ```
 git pull
