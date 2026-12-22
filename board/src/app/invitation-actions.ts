@@ -9,7 +9,7 @@ import { currentUser } from '@/lib/auth';
 import { rateLimit, clientIp } from '@/lib/rate';
 import { notify } from '@/lib/notify';
 import { isValidDate } from '@/lib/dates';
-import { THEMES, MAX_INVITATIONS, MAX_RSVPS, safeUrl } from '@/lib/invitations';
+import { THEMES, MAX_INVITATIONS, MAX_RSVPS, safeUrl, rsvpAccepting } from '@/lib/invitations';
 import type { FormState } from './actions';
 
 const s = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
@@ -67,7 +67,7 @@ export async function deleteInvitation(id: number) {
 /** Public: guests answer without an account. Rate-limited per IP+card and capped per card. */
 export async function submitRsvp(slug: string, _: FormState, fd: FormData): Promise<FormState> {
   const [inv] = await db.select().from(invitations).where(eq(invitations.slug, String(slug).slice(0, 40))).limit(1);
-  if (!inv || !inv.rsvpOpen) return { error: 'ปิดรับการตอบรับแล้ว' };
+  if (!inv || !rsvpAccepting(inv)) return { error: 'ปิดรับการตอบรับแล้ว' };
   if (!rateLimit(`rsvp:${await clientIp()}:${inv.id}`, 8, 60 * 60_000)) return { error: 'ส่งบ่อยเกินไป ลองใหม่ภายหลัง' };
   const name = s(fd, 'name', 60); if (!name) return { error: 'กรุณากรอกชื่อ' };
   const attending = fd.get('attending') === 'yes';

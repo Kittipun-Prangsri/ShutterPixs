@@ -5,7 +5,8 @@ import { MapPin, Clock } from 'lucide-react';
 import { db } from '@/db';
 import { invitations } from '@/db/schema';
 import { thaiDate } from '@/lib/wedding';
-import { themeClass } from '@/lib/invitations';
+import { themeClass, rsvpAccepting } from '@/lib/invitations';
+import { todayTH } from '@/lib/dates';
 import { RsvpForm } from '@/components/RsvpForm';
 export const dynamic = 'force-dynamic';
 const get = async (slug: string) => (await db.select().from(invitations).where(eq(invitations.slug, slug.slice(0, 40))).limit(1))[0];
@@ -13,7 +14,15 @@ const get = async (slug: string) => (await db.select().from(invitations).where(e
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const i = await get((await params).slug);
   if (!i) return { title: 'ไม่พบการ์ด', robots: { index: false } };
-  return { title: `${i.groom} & ${i.bride}`, description: `ขอเรียนเชิญร่วมงานแต่ง ${thaiDate(i.eventDate)} ณ ${i.venue}`, robots: { index: false, follow: false } };
+  const title = `${i.groom} & ${i.bride}`;
+  const description = `ขอเรียนเชิญร่วมงานแต่ง ${thaiDate(i.eventDate)} ณ ${i.venue}`;
+  // Page-level openGraph REPLACES the layout's (no deep merge), so repeat the shared image/site fields. Kept noindex: a private invite.
+  const images = [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'Shutter Pix Wedding Studio' }];
+  return {
+    title, description, robots: { index: false, follow: false },
+    openGraph: { type: 'website', siteName: 'ShutterPixs', locale: 'th_TH', title, description, url: `/i/${i.slug}`, images },
+    twitter: { card: 'summary_large_image', title, description, images: ['/brand/og.png'] },
+  };
 }
 
 export default async function Card({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,7 +40,7 @@ export default async function Card({ params }: { params: Promise<{ slug: string 
       </article>
       <section className="card p-6">
         <h2 className="mb-4 text-lg font-bold">ตอบรับการเข้าร่วมงาน</h2>
-        {i.rsvpOpen ? <RsvpForm slug={i.slug} /> : <p className="text-sm text-muted">ปิดรับการตอบรับแล้ว</p>}
+        {rsvpAccepting(i) ? <RsvpForm slug={i.slug} /> : <p className="text-sm text-muted">{i.rsvpOpen && i.eventDate < todayTH() ? 'งานนี้ผ่านไปแล้ว · ปิดรับการตอบรับ' : 'ปิดรับการตอบรับแล้ว'}</p>}
       </section>
     </div>
   );
