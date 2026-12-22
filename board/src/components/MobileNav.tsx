@@ -16,7 +16,7 @@ export function MobileNav({ links, logout }: { links: { href: string; label: str
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
   }, []);
   return (
-    <details ref={ref} className="relative md:hidden">
+    <details ref={ref} className="relative xl:hidden">
       <summary aria-label="เมนู" className="btn btn-ghost !p-2.5 list-none [&::-webkit-details-marker]:hidden"><Menu className="size-5" /></summary>
       <nav aria-label="เมนูหลัก" className="card absolute left-0 top-full z-50 mt-2 w-56 !rounded-2xl p-2 shadow-xl">
         <form action="/search" className="p-1"><input name="q" placeholder="ค้นหากระทู้…" className="input !py-2" aria-label="ค้นหา" /></form>
