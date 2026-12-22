@@ -3,6 +3,8 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { bookings, packages } from '@/db/schema';
 import { baht } from './format';
+import { monthAvailability } from './availability';
+import { addMonths, todayTH } from './dates';
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 const link = (p: string) => (SITE ? `${SITE}${p}` : p);
@@ -38,7 +40,26 @@ export async function buildReply(raw: string): Promise<string> {
   if (/ราคา|แพ็กเกจ|แพคเกจ|package|โปร/.test(t)) {
     const s = await priceSummary(); return s ? `แพ็กเกจของเรา\n${s}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
   }
-  if (/คิว|ว่าง|วันไหน|จอง/.test(t)) return `ดูวันว่างและจองคิวได้ที่ ${link('/booking/calendar')}\nถ้าจองแล้ว ส่งรหัสจองมาเช็กสถานะได้เลยครับ`;
+  if (/คิว|ว่าง|วันไหน|จอง/.test(t)) {
+    const days = await nextAvailable(5);
+    const list = days.length ? `วันว่างใกล้ ๆ นี้:\n${days.map((d) => `• ${thaiDate(d)}`).join('\n')}\n` : '';
+    return `${list}ดูปฏิทินเต็มและจองคิว: ${link('/booking/calendar')}\nถ้าจองแล้ว ส่งรหัสจองมาเช็กสถานะได้เลยครับ`;
+  }
   if (/ผลงาน|portfolio|รูป/.test(t)) return `ดูผลงานได้ที่ ${link('/gallery')}`;
   return `ขอบคุณที่ติดต่อ ShutterPixs ครับ 📸 ได้รับข้อความแล้ว แอดมินจะตอบกลับโดยเร็ว\nระหว่างนี้พิมพ์ "ราคา" หรือ "คิว" เพื่อดูข้อมูลได้ทันที หรือจองออนไลน์: ${link('/booking')}`;
+}
+
+const thaiDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** Next `n` bookable dates (not past, full or blocked), looking up to 3 months ahead. Best effort: [] on failure. */
+async function nextAvailable(n: number): Promise<string[]> {
+  try {
+    const out: string[] = [];
+    const start = todayTH().slice(0, 7);
+    for (let i = 0; i < 3 && out.length < n; i++) {
+      const m = await monthAvailability(addMonths(start, i));
+      for (const d of m.values()) if (d.state === 'available' && out.length < n) out.push(d.date);
+    }
+    return out;
+  } catch { return []; }
 }
