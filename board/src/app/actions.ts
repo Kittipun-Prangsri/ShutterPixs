@@ -26,6 +26,7 @@ const registerSchema = z.object({
 });
 
 import { safeNext } from '@/lib/next-path';
+import { notify, notifyAdmins } from '@/lib/notify';
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`reg:${await ip()}`, 5, 60 * 60_000)) return { error: 'สมัครบ่อยเกินไป ลองใหม่ภายหลัง' };
@@ -163,7 +164,11 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
     });
     if (result === 'blocked') return { error: 'วันนี้ช่างภาพไม่รับงาน กรุณาเลือกวันอื่น (ดูปฏิทินคิวว่าง)' };
     if (result === 'full') return { error: 'วันนี้คิวเต็มแล้ว กรุณาเลือกวันอื่น (ดูปฏิทินคิวว่าง)' };
-    if (result === 'ok') redirect(`/booking/success?id=${id}`);
+    if (result === 'ok') {
+      // Best effort: a notification failure must never undo a successful booking.
+      await notifyAdmins('booking-new', `คำขอจองใหม่ ${pkg.name} วันที่ ${eventDate} โดย ${p.data.customerName}`, `/booking/admin#${id}`).catch(() => {});
+      redirect(`/booking/success?id=${id}`);
+    }
   }
   return { error: 'ระบบไม่สามารถสร้างรหัสจองได้ กรุณาลองอีกครั้ง' };
 }
@@ -206,7 +211,8 @@ export async function unblockDate(date: string) {
 
 export async function setBookingStatus(id: string, status: 'pending' | 'confirmed' | 'completed' | 'cancelled') {
   const me = await currentUser(); if (me?.role !== 'admin') return;
-  await db.update(bookings).set({ status }).where(eq(bookings.id, id));
+  const [b] = await db.update(bookings).set({ status }).where(eq(bookings.id, id)).returning({ userId: bookings.userId, eventDate: bookings.eventDate });
+  if (b?.userId) await notify(b.userId, 'booking-status', `การจอง ${id} (วันที่ ${b.eventDate}) สถานะ: ${STATUS_TH[status]}`, '/booking/status').catch(() => {});
   revalidatePath('/booking/admin');
 }
 

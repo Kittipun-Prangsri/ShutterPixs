@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { invitations, invitationRsvps } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { rateLimit, clientIp } from '@/lib/rate';
+import { notify } from '@/lib/notify';
 import { isValidDate } from '@/lib/dates';
 import { THEMES, MAX_INVITATIONS, MAX_RSVPS, safeUrl } from '@/lib/invitations';
 import type { FormState } from './actions';
@@ -74,6 +75,7 @@ export async function submitRsvp(slug: string, _: FormState, fd: FormData): Prom
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(invitationRsvps).where(eq(invitationRsvps.invitationId, inv.id));
   if (n >= MAX_RSVPS) return { error: 'มีผู้ตอบรับครบแล้ว' };
   await db.insert(invitationRsvps).values({ invitationId: inv.id, name, attending, guests, note: s(fd, 'note', 200) });
+  await notify(inv.ownerId, 'rsvp', `มีผู้ตอบรับการ์ดเชิญ ${inv.groom} & ${inv.bride} ใหม่ — ดูรายชื่อทั้งหมด`, `/invitations/${inv.id}`).catch(() => {});
   revalidatePath(`/invitations/${inv.id}`);
   return { ok: attending ? 'ขอบคุณที่ตอบรับ แล้วพบกันในงานนะคะ 💐' : 'ขอบคุณที่แจ้งให้ทราบค่ะ' };
 }
