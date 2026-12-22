@@ -1,0 +1,46 @@
+import type { Metadata } from 'next';
+import { asc, eq } from 'drizzle-orm';
+import { Check } from 'lucide-react';
+import { db } from '@/db';
+import { packages } from '@/db/schema';
+import { currentUser } from '@/lib/auth';
+import { baht } from '@/lib/format';
+import { Form, Field } from '@/components/Form';
+import { createBooking } from '../actions';
+export const metadata: Metadata = { title: 'จองช่างภาพ' };
+export const dynamic = 'force-dynamic';
+const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 อื่น ๆ' };
+
+export default async function Booking() {
+  const [pkgs, me] = await Promise.all([db.select().from(packages).where(eq(packages.active, true)).orderBy(asc(packages.eventType), asc(packages.price)), currentUser()]);
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <div className="space-y-8">
+      <header><h1 className="text-3xl font-extrabold">จองช่างภาพ</h1><p className="text-muted">เลือกแพ็กเกจและวันงาน เราจะติดต่อกลับเพื่อยืนยันคิว</p></header>
+      <div className="grid gap-8 lg:grid-cols-[1fr_26rem]">
+        <section className="grid gap-3 sm:grid-cols-2 content-start">
+          {pkgs.map((p) => (
+            <div key={p.id} className="card p-5">
+              <div className="text-sm text-muted">{TYPE[p.eventType] ?? p.eventType}</div>
+              <h2 className="mt-1 text-lg font-bold">{p.name}</h2>
+              <div className="my-2 text-2xl font-extrabold text-brand">{baht(p.price)}</div>
+              <p className="flex gap-2 text-sm text-muted"><Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />{p.description}</p>
+            </div>
+          ))}
+          {!pkgs.length && <p className="card p-8 text-muted">ยังไม่มีแพ็กเกจ (รัน npm run db:seed)</p>}
+        </section>
+        <aside className="card h-fit p-6 lg:sticky lg:top-24">
+          <h2 className="mb-4 text-lg font-bold">แบบฟอร์มจอง</h2>
+          <Form action={createBooking} submit="ส่งคำขอจอง">
+            <Field label="แพ็กเกจ"><select name="packageId" required className="input">{pkgs.map((p) => <option key={p.id} value={p.id}>{p.name} — {baht(p.price)}</option>)}</select></Field>
+            <Field label="ชื่อผู้จอง"><input name="customerName" required defaultValue={me?.displayName} className="input" /></Field>
+            <Field label="เบอร์โทร"><input name="customerPhone" required inputMode="tel" className="input" /></Field>
+            <Field label="LINE ID (ถ้ามี)"><input name="customerLineId" className="input" /></Field>
+            <Field label="วันที่จัดงาน"><input name="eventDate" type="date" required min={today} className="input" /></Field>
+            <Field label="รายละเอียดเพิ่มเติม"><textarea name="details" rows={3} className="input" /></Field>
+          </Form>
+        </aside>
+      </div>
+    </div>
+  );
+}

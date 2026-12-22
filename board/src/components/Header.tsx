@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import { Camera, MessageSquarePlus, Search } from 'lucide-react';
+import { currentUser, isMod } from '@/lib/auth';
+import { logout } from '@/app/actions';
+import { Avatar } from './Avatar';
+import { ThemeToggle } from './ThemeToggle';
+
+export async function Header() {
+  const me = await currentUser();
+  return (
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/70 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+        <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-brand2 text-white"><Camera className="size-5" /></span>
+          ShutterPixs
+        </Link>
+        <nav className="ml-4 hidden items-center gap-1 text-sm font-medium text-muted md:flex">
+          <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/">บอร์ด</Link>
+          <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/gallery">แกลเลอรี</Link>
+          <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking">จองช่างภาพ</Link>
+          {isMod(me) && me?.role === 'admin' && <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking/admin">จัดการคิว</Link>}
+        </nav>
+        <form action="/search" className="ml-auto hidden flex-1 max-w-xs sm:block">
+          <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <input name="q" placeholder="ค้นหากระทู้…" className="input !pl-9 !py-2" aria-label="ค้นหา" /></div>
+        </form>
+        <div className="ml-auto flex items-center gap-2 sm:ml-0">
+          <ThemeToggle />
+          {me ? (
+            <>
+              <Link href="/new" className="btn btn-primary !py-2"><MessageSquarePlus className="size-4" /><span className="hidden sm:inline">ตั้งกระทู้</span></Link>
+              <Link href={`/u/${me.username}`} aria-label="โปรไฟล์"><Avatar name={me.displayName} username={me.username} /></Link>
+              <form action={logout}><button className="btn btn-ghost !py-2 text-sm">ออก</button></form>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="btn btn-ghost !py-2">เข้าสู่ระบบ</Link>
+              <Link href="/register" className="btn btn-primary !py-2">สมัคร</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

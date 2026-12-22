@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797911196315,
+      "tag": "0000_redundant_yellow_claw",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797911247647,
+      "tag": "0001_spicy_blob",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797911721411,
+      "tag": "0002_rapid_micromacro",
+      "breakpoints": true
+    }
+  ]
+}

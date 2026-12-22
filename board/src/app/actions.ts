@@ -1,0 +1,197 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
+import { and, eq, sql } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import { z } from 'zod';
+import { db } from '@/db';
+import { users, threads, posts, threadLikes, postLikes, packages, bookings } from '@/db/schema';
+import { createSession, destroySession, currentUser, hashPassword, verifyPassword, isMod } from '@/lib/auth';
+import { rateLimit } from '@/lib/rate';
+
+export type FormState = { error?: string; ok?: string } | undefined;
+
+async function ip() { const h = await headers(); return h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'; }
+const first = (e: z.ZodError) => e.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง';
+
+// ───────── Auth ─────────
+const registerSchema = z.object({
+  username: z.string().trim().regex(/^[a-zA-Z0-9_]{3,20}$/, 'ชื่อผู้ใช้ 3-20 ตัว (a-z, 0-9, _)').transform((s) => s.toLowerCase()),
+  email: z.string().trim().email('อีเมลไม่ถูกต้อง').toLowerCase(),
+  password: z.string().min(8, 'รหัสผ่านอย่างน้อย 8 ตัวอักษร').max(100),
+  displayName: z.string().trim().min(1, 'กรอกชื่อที่แสดง').max(40),
+});
+
+export async function register(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`reg:${await ip()}`, 5, 60 * 60_000)) return { error: 'สมัครบ่อยเกินไป ลองใหม่ภายหลัง' };
+  const p = registerSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: first(p.error) };
+  const { username, email, password, displayName } = p.data;
+  const dup = await db.select({ id: users.id }).from(users).where(sql`${users.username} = ${username} or ${users.email} = ${email}`).limit(1);
+  if (dup.length) return { error: 'ชื่อผู้ใช้หรืออีเมลนี้ถูกใช้แล้ว' };
+  // first account becomes admin
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(users);
+  const [u] = await db.insert(users).values({ username, email, displayName, passwordHash: await hashPassword(password), role: n === 0 ? 'admin' : 'user' }).returning({ id: users.id });
+  await createSession(u.id);
+  redirect('/');
+}
+
+export async function login(_: FormState, fd: FormData): Promise<FormState> {
+  const id = String(fd.get('id') ?? '').trim().toLowerCase();
+  const password = String(fd.get('password') ?? '');
+  if (!rateLimit(`login:${await ip()}:${id}`, 8, 10 * 60_000)) return { error: 'พยายามเข้าสู่ระบบบ่อยเกินไป ลองใหม่ใน 10 นาที' };
+  const [u] = await db.select().from(users).where(sql`${users.username} = ${id} or ${users.email} = ${id}`).limit(1);
+  // compare even when user is missing to keep timing similar
+  const ok = await verifyPassword(password, u?.passwordHash ?? '$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi');
+  if (!u || !ok) return { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+  await createSession(u.id);
+  redirect('/');
+}
+
+export async function logout() { await destroySession(); redirect('/'); }
+
+// ───────── Threads & posts ─────────
+const threadSchema = z.object({
+  categoryId: z.coerce.number().int().positive('เลือกหมวดหมู่'),
+  title: z.string().trim().min(5, 'หัวข้ออย่างน้อย 5 ตัวอักษร').max(140),
+  body: z.string().trim().min(10, 'เนื้อหาอย่างน้อย 10 ตัวอักษร').max(20000),
+});
+
+export async function createThread(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser();
+  if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  if (!rateLimit(`thread:${me.id}`, 5, 10 * 60_000)) return { error: 'โพสต์ถี่เกินไป รอสักครู่' };
+  const p = threadSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: first(p.error) };
+  const [t] = await db.insert(threads).values({ ...p.data, authorId: me.id }).returning({ id: threads.id });
+  revalidatePath('/');
+  redirect(`/t/${t.id}`);
+}
+
+export async function createPost(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser();
+  if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  if (!rateLimit(`post:${me.id}`, 15, 5 * 60_000)) return { error: 'ตอบถี่เกินไป รอสักครู่' };
+  const p = z.object({
+    threadId: z.coerce.number().int().positive(),
+    body: z.string().trim().min(1, 'พิมพ์ข้อความก่อน').max(10000),
+    parentId: z.coerce.number().int().positive().optional().catch(undefined),
+  }).safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: first(p.error) };
+  const [t] = await db.select().from(threads).where(eq(threads.id, p.data.threadId)).limit(1);
+  if (!t) return { error: 'ไม่พบกระทู้' };
+  if (t.locked && !isMod(me)) return { error: 'กระทู้นี้ถูกล็อก' };
+  await db.insert(posts).values({ threadId: t.id, authorId: me.id, body: p.data.body, parentId: p.data.parentId ?? null });
+  await db.update(threads).set({ lastActivityAt: new Date() }).where(eq(threads.id, t.id));
+  revalidatePath(`/t/${t.id}`);
+  return { ok: 'ตอบกลับแล้ว' };
+}
+
+export async function toggleThreadLike(threadId: number) {
+  const me = await currentUser(); if (!me) redirect('/login');
+  const key = and(eq(threadLikes.userId, me.id), eq(threadLikes.threadId, threadId));
+  const del = await db.delete(threadLikes).where(key).returning();
+  if (!del.length) await db.insert(threadLikes).values({ userId: me.id, threadId }).onConflictDoNothing();
+  revalidatePath(`/t/${threadId}`);
+}
+export async function togglePostLike(postId: number, threadId: number) {
+  const me = await currentUser(); if (!me) redirect('/login');
+  const key = and(eq(postLikes.userId, me.id), eq(postLikes.postId, postId));
+  const del = await db.delete(postLikes).where(key).returning();
+  if (!del.length) await db.insert(postLikes).values({ userId: me.id, postId }).onConflictDoNothing();
+  revalidatePath(`/t/${threadId}`);
+}
+
+export async function modThread(threadId: number, action: 'pin' | 'lock') {
+  const me = await currentUser(); if (!isMod(me)) return;
+  const col = action === 'pin' ? sql`pinned = not pinned` : sql`locked = not locked`;
+  await db.execute(sql`update board.threads set ${col} where id = ${threadId}`);
+  revalidatePath(`/t/${threadId}`); revalidatePath('/');
+}
+export async function deletePost(postId: number, threadId: number) {
+  const me = await currentUser(); if (!me) return;
+  const [p] = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
+  if (!p || (p.authorId !== me.id && !isMod(me))) return;
+  await db.update(posts).set({ deleted: true }).where(eq(posts.id, postId));
+  revalidatePath(`/t/${threadId}`);
+}
+
+// ───────── Booking module ─────────
+const bookingSchema = z.object({
+  packageId: z.coerce.number().int().positive('เลือกแพ็กเกจ'),
+  customerName: z.string().trim().min(2, 'กรอกชื่อ').max(80),
+  customerPhone: z.string().trim().regex(/^[0-9+\-\s]{9,15}$/, 'เบอร์โทรไม่ถูกต้อง'),
+  customerLineId: z.string().trim().max(50).optional(),
+  eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'เลือกวันที่'),
+  details: z.string().trim().max(2000).optional(),
+});
+
+export async function createBooking(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`book:${await ip()}`, 5, 60 * 60_000)) return { error: 'จองถี่เกินไป ลองใหม่ภายหลัง' };
+  const p = bookingSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: first(p.error) };
+  const today = new Date().toISOString().slice(0, 10);
+  if (p.data.eventDate < today) return { error: 'ไม่สามารถจองวันที่ผ่านมาแล้ว' };
+  const [pkg] = await db.select().from(packages).where(and(eq(packages.id, p.data.packageId), eq(packages.active, true))).limit(1);
+  if (!pkg) return { error: 'ไม่พบแพ็กเกจนี้' };
+  const me = await currentUser();
+  const day = p.data.eventDate.replaceAll('-', '');
+  // random 6-digit suffix; retry on the (rare) primary-key collision instead of overwriting
+  for (let i = 0; i < 5; i++) {
+    const id = `SP-${day}-${randomInt(100000, 999999)}`;
+    const r = await db.insert(bookings).values({
+      id, userId: me?.id ?? null, packageId: pkg.id, customerName: p.data.customerName, customerPhone: p.data.customerPhone,
+      customerLineId: p.data.customerLineId || null, eventType: pkg.eventType, eventDate: p.data.eventDate,
+      totalPrice: pkg.price, details: p.data.details ?? '',
+    }).onConflictDoNothing().returning({ id: bookings.id });
+    if (r.length) redirect(`/booking/success?id=${id}`);
+  }
+  return { error: 'ระบบไม่สามารถสร้างรหัสจองได้ กรุณาลองอีกครั้ง' };
+}
+
+export async function setBookingStatus(id: string, status: 'pending' | 'confirmed' | 'completed' | 'cancelled') {
+  const me = await currentUser(); if (me?.role !== 'admin') return;
+  await db.update(bookings).set({ status }).where(eq(bookings.id, id));
+  revalidatePath('/booking/admin');
+}
+
+// ───────── Gallery ─────────
+import { images } from '@/db/schema';
+import { processAndStore, CATEGORY_KEYS, MAX_BYTES } from '@/lib/images';
+import { remove } from '@/lib/storage';
+
+export async function uploadImages(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser();
+  if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  const category = String(fd.get('category') ?? '');
+  if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
+  const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
+  const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { error: 'เลือกรูปอย่างน้อย 1 รูป' };
+  if (files.length > 12) return { error: 'อัปโหลดได้ครั้งละไม่เกิน 12 รูป' };
+  if (!rateLimit(`upload:${me.id}`, 40, 10 * 60_000 )) return { error: 'อัปโหลดถี่เกินไป รอสักครู่' };
+  let ok = 0; const failed: string[] = [];
+  for (const f of files) {
+    if (f.size > MAX_BYTES) { failed.push(`${f.name} (เกิน 15MB)`); continue; }
+    try {
+      const r = await processAndStore(Buffer.from(await f.arrayBuffer()));
+      await db.insert(images).values({ userId: me.id, category, caption, ...r });
+      ok++;
+    } catch (e) { failed.push(`${f.name} (${e instanceof Error && e.message.startsWith('รองรับ') ? e.message : 'ไฟล์ไม่ถูกต้อง'})`); }
+  }
+  revalidatePath('/gallery');
+  if (!ok) return { error: `อัปโหลดไม่สำเร็จ: ${failed.join(', ')}` };
+  if (failed.length) return { ok: `สำเร็จ ${ok} รูป · ไม่สำเร็จ: ${failed.join(', ')}` };
+  redirect('/gallery');
+}
+
+export async function deleteImage(id: number) {
+  const me = await currentUser(); if (!me) return;
+  const [img] = await db.select().from(images).where(eq(images.id, id)).limit(1);
+  if (!img || (img.userId !== me.id && !isMod(me))) return;
+  await db.delete(images).where(eq(images.id, id));
+  await remove(img.key); await remove(img.thumbKey);
+  revalidatePath('/gallery');
+  redirect('/gallery');
+}
