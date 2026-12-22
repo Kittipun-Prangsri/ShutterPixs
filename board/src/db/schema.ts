@@ -86,6 +86,18 @@ export const bookings = board.table('bookings', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('bookings_date_idx').on(t.eventDate), index('bookings_user_idx').on(t.userId)]);
 
+// ───────── Reviews ─────────
+// One review per completed booking, written by the booking's owner; shown publicly only after admin approval.
+export const reviews = board.table('reviews', {
+  id: serial('id').primaryKey(),
+  bookingId: text('booking_id').notNull().unique().references(() => bookings.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  rating: integer('rating').notNull(),                       // 1..5
+  comment: text('comment').notNull(),
+  status: text('status').notNull().default('pending'),       // approved | pending | hidden
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('reviews_status_idx').on(t.status, t.createdAt)]);
+
 // ───────── Gallery ─────────
 // Albums group a member's photos (one upload batch / one event). Moderation + curation happen at album level.
 export const albums = board.table('albums', {

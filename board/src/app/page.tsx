@@ -10,6 +10,7 @@ import { imagePublic, approvedCards } from '@/lib/organizers';
 import { OrgCard } from '@/components/OrgCard';
 import { ThreadCard } from '@/components/ThreadCard';
 import { Contact } from '@/components/Contact';
+import { ReviewsSection } from '@/components/ReviewsSection';
 import { imgSrc } from '@/lib/imgsrc';
 import { HeroSlides } from '@/components/HeroSlides';
 import { GROUPS } from '@/lib/pricing';
@@ -92,6 +93,8 @@ export default async function Home() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{featuredOrgs.map((o) => <OrgCard key={o.id} o={o} />)}</div>
         </section>
       )}
+
+      <ReviewsSection />
 
       <section aria-labelledby="board-h" className="space-y-6">
         <div className="flex flex-wrap items-end gap-4">

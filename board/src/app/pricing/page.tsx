@@ -5,13 +5,16 @@ import { GROUPS } from '@/lib/pricing';
 import { baht } from '@/lib/format';
 import { site } from '@/lib/site';
 import { Contact } from '@/components/Contact';
+import { ReviewsSection } from '@/components/ReviewsSection';
+
+export const dynamic = 'force-dynamic'; // shows live reviews; avoids needing the DB at build time
 
 export const metadata: Metadata = {
   title: 'เรทราคา & แพ็กเกจ',
   description: 'แพ็กเกจถ่ายภาพงานแต่ง วิดีโองานแต่ง และงานบวช พร้อมรายละเอียดสิ่งที่ได้รับ บริการเสริม และเงื่อนไขการจอง',
 };
 
-export default function Pricing() {
+export default async function Pricing() {
   return (
     <div className="space-y-14">
       <header className="card p-8 sm:p-12" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand-2) 18%, var(--surface)), var(--surface))' }}>
@@ -58,6 +61,8 @@ export default function Pricing() {
           </div>
         </section>
       ))}
+
+      <ReviewsSection />
 
       <section className="card p-8 text-center">
         <h2 className="text-2xl font-extrabold text-brand">สนใจจองคิว / สอบถามรายละเอียดเพิ่มเติม</h2>

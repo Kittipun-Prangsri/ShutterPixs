@@ -2,10 +2,11 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { bookings, packages } from '@/db/schema';
+import { bookings, packages, reviews } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { todayTH } from '@/lib/dates';
 import { CancelBooking } from '@/components/CancelBooking';
+import { ReviewForm } from '@/components/ReviewForm';
 export const metadata = { title: 'การจองของฉัน', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
@@ -16,8 +17,8 @@ const STATUS = {
 
 export default async function MyBookings() {
   const me = await currentUser(); if (!me) redirect('/login?next=/booking/mine');
-  const rows = await db.select({ b: bookings, pkg: packages.name }).from(bookings)
-    .innerJoin(packages, eq(packages.id, bookings.packageId)).where(eq(bookings.userId, me.id)).orderBy(desc(bookings.eventDate)).limit(100);
+  const rows = await db.select({ b: bookings, pkg: packages.name, rv: reviews.status }).from(bookings)
+    .innerJoin(packages, eq(packages.id, bookings.packageId)).leftJoin(reviews, eq(reviews.bookingId, bookings.id)).where(eq(bookings.userId, me.id)).orderBy(desc(bookings.eventDate)).limit(100);
   const today = todayTH();
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -26,7 +27,7 @@ export default async function MyBookings() {
         <Link href="/booking" className="btn btn-primary !py-2 text-sm">จองคิวใหม่</Link>
       </div>
       <ul className="space-y-3">
-        {rows.map(({ b, pkg }) => {
+        {rows.map(({ b, pkg, rv }) => {
           const [label, cls] = STATUS[b.status];
           const canCancel = (b.status === 'pending' || b.status === 'confirmed') && b.eventDate >= today;
           return (
@@ -38,6 +39,7 @@ export default async function MyBookings() {
               <p className="text-sm">งานวันที่ {b.eventDate} · ฿{b.totalPrice.toLocaleString('th-TH')}</p>
               {b.status !== 'cancelled' && <p className="text-xs text-muted">{b.paidAmount >= b.totalPrice ? 'ชำระครบแล้ว' : b.paidAmount > 0 ? `ชำระแล้ว ฿${b.paidAmount.toLocaleString('th-TH')} · คงเหลือ ฿${(b.totalPrice - b.paidAmount).toLocaleString('th-TH')}` : 'ยังไม่ได้ชำระ · ติดต่อช่างภาพเพื่อชำระมัดจำ'}</p>}
               {canCancel && <CancelBooking id={b.id} />}
+              {b.status === 'completed' && (rv ? <p className="text-xs text-muted">{rv === 'approved' ? 'รีวิวของคุณแสดงบนเว็บแล้ว ขอบคุณครับ' : 'ส่งรีวิวแล้ว · รอแอดมินตรวจสอบ'}</p> : <ReviewForm bookingId={b.id} />)}
             </li>
           );
         })}
