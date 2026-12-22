@@ -14,6 +14,7 @@ export default async function Upload({ searchParams }: { searchParams: Promise<{
     <div className="card mx-auto max-w-xl p-8">
       <h1 className="mb-1 text-2xl font-extrabold">อัปโหลดรูป{org && ` · ${org.name}`}</h1>
       <p className="mb-6 text-sm text-muted">JPG / PNG / WebP / HEIC · ไม่เกิน 15MB ต่อรูป · ครั้งละไม่เกิน 12 รูป · ระบบจะลบข้อมูลตำแหน่ง (EXIF) ออกให้อัตโนมัติ</p>
+      <p className="mb-6 rounded-xl bg-surface2 px-3 py-2 text-xs text-muted">💡 เคล็ดลับ: แกลเลอรีแสดงรูปในกรอบ 4:5 ส่วนรูปปกหน้าแรกใช้เฉพาะรูปแนวนอน — เว้นที่ว่างรอบตัวแบบไว้เล็กน้อยตอนถ่ายหรือครอปรูป เพื่อไม่ให้ศีรษะหรือขอบชุดถูกตัด</p>
       <Form action={uploadImages} submit="อัปโหลด">
         {org && <input type="hidden" name="organizerId" value={org.id} />}
         <Field label="หมวดหมู่"><select name="category" required className="input">{CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
