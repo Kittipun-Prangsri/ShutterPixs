@@ -12,6 +12,7 @@ import { ThreadCard } from '@/components/ThreadCard';
 import { Contact } from '@/components/Contact';
 import { imgSrc } from '@/lib/imgsrc';
 import { HeroSlides } from '@/components/HeroSlides';
+import { GROUPS } from '@/lib/pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +38,17 @@ export default async function Home() {
   const heroes = landscape.length ? landscape : await db.select({ key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images).where(imagePublic).orderBy(desc(images.createdAt)).limit(5);
   const order = Object.keys(WORK);
   const work = starts.filter((w) => WORK[w.type]).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+  const prices = GROUPS.flatMap((g) => g.pkgs.map((p) => p.price));
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'ProfessionalService', name: 'Shutter Pix Wedding Studio', url: process.env.NEXT_PUBLIC_SITE_URL || undefined,
+    description: 'บริการถ่ายภาพงานแต่ง งานบวช และรับปริญญา', image: `${siteUrl}/brand/og.png`, logo: `${siteUrl}/brand/logo-full.png`, telephone: site.phone || undefined,
+    priceRange: `฿${Math.min(...prices).toLocaleString('en-US')}–฿${Math.max(...prices).toLocaleString('en-US')}`, areaServed: 'TH',
+    sameAs: [site.facebook, site.instagram, site.line, site.tiktok].filter(Boolean),
+  };
   return (
     <div className="space-y-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
       <section className="card relative overflow-hidden !p-0">
         <div className="relative aspect-[4/3] sm:aspect-[16/7]">
           {heroes.length ? (
