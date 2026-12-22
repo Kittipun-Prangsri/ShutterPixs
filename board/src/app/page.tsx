@@ -60,7 +60,7 @@ export default async function Home() {
           <h2 id="work" className="mb-4 text-2xl font-extrabold text-brand">เลือกประเภทงาน</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {work.map((w) => (
-              <Link key={w.type} href="/booking" className="group relative overflow-hidden rounded-3xl p-6 text-white shadow-lg ring-1 ring-black/5 transition hover:-translate-y-1" style={{ background: WORK[w.type].grad }}>
+              <Link key={w.type} href={w.type === 'wedding' ? '/wedding' : '/booking'} className="group relative overflow-hidden rounded-3xl p-6 text-white shadow-lg ring-1 ring-black/5 transition hover:-translate-y-1" style={{ background: WORK[w.type].grad }}>
                 <div className="text-2xl font-extrabold drop-shadow">{WORK[w.type].label} {WORK[w.type].emoji}</div>
                 <div className="mt-2 text-sm text-white/90">เริ่มต้น {baht(w.from).replace('฿', '')} บาท</div>
                 <div className="mt-5 flex items-center gap-2 text-sm font-medium"><ListChecks className="size-4" />ดูแพ็กเกจ<ChevronRight className="ml-auto size-5 transition group-hover:translate-x-1" /></div>

@@ -1,0 +1,155 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { CalendarHeart, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { BUDGET_CATS, CHECKLIST, EMPTY_PLAN, addDays, daysBetween, parsePlan, shortDate, thaiDate, type Plan } from '@/lib/wedding';
+
+const KEY = 'shutterpixs-wedding-plan-v1';
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
+const digits = (v: string) => v.replace(/\D/g, '').slice(0, 10);
+const baht = (n: number) => `฿${n.toLocaleString('th-TH')}`;
+const n = (s: string) => Number(s || 0);
+
+const groupOf = (offset: number) =>
+  offset >= 270 ? '9–12 เดือนก่อนงาน' : offset >= 150 ? '5–8 เดือนก่อนงาน' : offset >= 60 ? '2–4 เดือนก่อนงาน' : offset >= 14 ? '2–8 สัปดาห์ก่อนงาน' : 'สัปดาห์สุดท้าย';
+const relText = (o: number) => (o === 0 ? 'วันงาน' : o >= 30 ? `ก่อนงาน ~${Math.round(o / 30)} เดือน` : o >= 7 ? `ก่อนงาน ~${Math.round(o / 7)} สัปดาห์` : `ก่อนงาน ${o} วัน`);
+
+export function Planner() {
+  const [plan, setPlan] = useState<Plan>(EMPTY_PLAN);
+  const [loaded, setLoaded] = useState(false);
+  const [today, setToday] = useState('');
+  const [newText, setNewText] = useState(''); const [newDue, setNewDue] = useState('');
+
+  useEffect(() => { setPlan(parsePlan(localStorage.getItem(KEY))); setToday(todayLocal()); setLoaded(true); }, []);
+  useEffect(() => { if (loaded) localStorage.setItem(KEY, JSON.stringify(plan)); }, [plan, loaded]);
+
+  const upd = (f: (p: Plan) => Plan) => setPlan((p) => f(p));
+  const daysLeft = plan.date && today ? daysBetween(today, plan.date) : null;
+
+  const groups = useMemo(() => {
+    const m = new Map<string, typeof CHECKLIST>();
+    for (const t of CHECKLIST) { const g = groupOf(t.offset); m.set(g, [...(m.get(g) ?? []), t]); }
+    return [...m.entries()];
+  }, []);
+
+  const totalTasks = CHECKLIST.length + plan.custom.length;
+  const doneTasks = CHECKLIST.filter((t) => plan.done[t.id]).length + plan.custom.filter((c) => c.done).length;
+  const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+  const planned = BUDGET_CATS.reduce((s, [k]) => s + n(plan.budget[k]?.planned ?? ''), 0);
+  const actual = BUDGET_CATS.reduce((s, [k]) => s + n(plan.budget[k]?.actual ?? ''), 0);
+  const total = n(plan.budgetTotal);
+  const usedPct = total ? Math.min(100, Math.round((actual / total) * 100)) : 0;
+
+  if (!loaded) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+
+  const dueBadge = (offset: number, done: boolean) => {
+    if (!plan.date) return <span className="text-xs text-muted">{relText(offset)}</span>;
+    const due = addDays(plan.date, -offset);
+    const late = !done && today && due < today;
+    const soon = !done && today && !late && daysBetween(today, due) <= 14;
+    return <span className={`whitespace-nowrap text-xs ${late ? 'font-semibold text-red-500' : soon ? 'font-semibold text-amber-600' : 'text-muted'}`}>{late ? 'เลยกำหนด · ' : soon ? 'ใกล้ถึง · ' : ''}{shortDate(due)}</span>;
+  };
+
+  return (
+    <div className="space-y-8" id="planner">
+      {/* date + progress */}
+      <section className="card p-6 sm:p-8">
+        <div className="flex flex-wrap items-end gap-6">
+          <label className="block space-y-1.5"><span className="text-sm font-medium text-muted">วันจัดงานแต่ง</span>
+            <input type="date" min={today} value={plan.date} onChange={(e) => upd((p) => ({ ...p, date: e.target.value }))} className="input" aria-label="วันจัดงานแต่ง" /></label>
+          <div aria-live="polite" className="text-lg font-bold">
+            {daysLeft === null ? <span className="text-muted">เลือกวันงานเพื่อสร้างไทม์ไลน์อัตโนมัติ</span>
+              : daysLeft > 0 ? <><CalendarHeart className="mr-2 inline size-5 text-brand" />อีก {daysLeft.toLocaleString('th-TH')} วัน <span className="text-sm font-normal text-muted">(~{Math.ceil(daysLeft / 7)} สัปดาห์ · {thaiDate(plan.date, true)})</span></>
+              : daysLeft === 0 ? '🎉 วันนี้คือวันงาน!' : <span className="text-muted">วันงานผ่านไปแล้ว — ขอให้มีความสุขครับ</span>}
+          </div>
+          <div className="no-print ml-auto flex gap-2">
+            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => window.print()}><Printer className="size-4" />พิมพ์ / PDF</button>
+            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => { if (confirm('ล้างแผนทั้งหมดในเครื่องนี้?')) setPlan(EMPTY_PLAN); }}><RotateCcw className="size-4" />ล้าง</button>
+          </div>
+        </div>
+        {plan.date && daysLeft !== null && daysLeft < 60 && daysLeft >= 0 && (
+          <p className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">เหลือเวลาไม่ถึง 2 เดือน — งานที่ขึ้น “เลยกำหนด” ให้เร่งจัดลำดับ โดยเฉพาะสถานที่ ช่างภาพ และการ์ดเชิญ (เช็ก <Link href="/booking/calendar" className="text-brand underline">คิวว่างช่างภาพ</Link> ก่อน)</p>
+        )}
+        <div className="mt-5" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="ความคืบหน้าแผนงาน">
+          <div className="mb-1 flex justify-between text-sm"><span className="text-muted">ความคืบหน้า</span><span className="font-semibold">{doneTasks}/{totalTasks} งาน · {pct}%</span></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-surface2"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${pct}%` }} /></div>
+        </div>
+      </section>
+
+      {/* checklist */}
+      <section aria-labelledby="chk" className="space-y-4">
+        <h2 id="chk" className="text-2xl font-extrabold text-brand">เช็กลิสต์งานแต่ง</h2>
+        {groups.map(([g, tasks]) => (
+          <div key={g} className="card p-5">
+            <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-muted">{g}</h3>
+            <ul className="divide-y divide-line">
+              {tasks.map((t) => (
+                <li key={t.id} className="flex items-start gap-3 py-2.5">
+                  <input id={`t-${t.id}`} type="checkbox" checked={!!plan.done[t.id]} onChange={(e) => upd((p) => ({ ...p, done: { ...p.done, [t.id]: e.target.checked } }))} className="mt-1 size-4 accent-[var(--brand)]" />
+                  <label htmlFor={`t-${t.id}`} className={`min-w-0 flex-1 ${plan.done[t.id] ? 'text-muted line-through' : ''}`}>{t.text}
+                    {t.href && <Link href={t.href} className="no-print ml-2 text-sm text-brand underline">{t.hrefLabel}</Link>}</label>
+                  {dueBadge(t.offset, !!plan.done[t.id])}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <div className="card p-5">
+          <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-muted">งานของฉัน</h3>
+          <ul className="divide-y divide-line">
+            {plan.custom.map((c) => (
+              <li key={c.id} className="flex items-start gap-3 py-2.5">
+                <input id={`c-${c.id}`} type="checkbox" checked={c.done} onChange={(e) => upd((p) => ({ ...p, custom: p.custom.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)) }))} className="mt-1 size-4 accent-[var(--brand)]" />
+                <label htmlFor={`c-${c.id}`} className={`min-w-0 flex-1 ${c.done ? 'text-muted line-through' : ''}`}>{c.text}</label>
+                {c.due && <span className="whitespace-nowrap text-xs text-muted">{shortDate(c.due)}</span>}
+                <button type="button" aria-label={`ลบ ${c.text}`} className="no-print text-muted hover:text-red-500" onClick={() => upd((p) => ({ ...p, custom: p.custom.filter((x) => x.id !== c.id) }))}><Trash2 className="size-4" /></button>
+              </li>
+            ))}
+          </ul>
+          <form className="no-print mt-3 flex flex-wrap gap-2" onSubmit={(e) => {
+            e.preventDefault(); const text = newText.trim(); if (!text || plan.custom.length >= 100) return;
+            upd((p) => ({ ...p, custom: [...p.custom, { id: crypto.randomUUID(), text: text.slice(0, 200), due: newDue, done: false }] })); setNewText(''); setNewDue('');
+          }}>
+            <input value={newText} onChange={(e) => setNewText(e.target.value)} maxLength={200} placeholder="เพิ่มงานของคุณ…" aria-label="งานใหม่" className="input !w-auto min-w-0 flex-1 !py-2" />
+            <input type="date" value={newDue} onChange={(e) => setNewDue(e.target.value)} aria-label="กำหนดเสร็จ" className="input !w-auto !py-2" />
+            <button className="btn btn-primary !py-2 text-sm"><Plus className="size-4" />เพิ่ม</button>
+          </form>
+        </div>
+      </section>
+
+      {/* budget */}
+      <section aria-labelledby="bud" className="space-y-4">
+        <h2 id="bud" className="text-2xl font-extrabold text-brand">งบประมาณ</h2>
+        <div className="card p-5 sm:p-6">
+          <label className="mb-5 block max-w-xs space-y-1.5"><span className="text-sm font-medium text-muted">งบรวมที่ตั้งไว้ (บาท)</span>
+            <input inputMode="numeric" value={plan.budgetTotal} onChange={(e) => upd((p) => ({ ...p, budgetTotal: digits(e.target.value) }))} className="input" /></label>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[28rem] text-left text-sm">
+              <thead className="text-muted"><tr><th className="py-2 font-medium">หมวด</th><th className="py-2 font-medium">ประมาณการ</th><th className="py-2 font-medium">จ่ายจริง</th></tr></thead>
+              <tbody>
+                {BUDGET_CATS.map(([k, label]) => (
+                  <tr key={k} className="border-t border-line">
+                    <th scope="row" className="py-2 pr-3 font-medium">{label}</th>
+                    {(['planned', 'actual'] as const).map((f) => (
+                      <td key={f} className="py-1.5 pr-3"><input inputMode="numeric" aria-label={`${label} ${f === 'planned' ? 'ประมาณการ' : 'จ่ายจริง'}`} value={plan.budget[k]?.[f] ?? ''} onChange={(e) => upd((p) => ({ ...p, budget: { ...p.budget, [k]: { planned: p.budget[k]?.planned ?? '', actual: p.budget[k]?.actual ?? '', [f]: digits(e.target.value) } } }))} className="input !py-1.5" /></td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr className="border-t-2 border-line font-bold"><td className="py-2">รวม</td><td className="py-2" data-testid="sum-planned">{baht(planned)}</td><td className="py-2" data-testid="sum-actual">{baht(actual)}</td></tr></tfoot>
+            </table>
+          </div>
+          {total > 0 && (
+            <div className="mt-5 space-y-2" aria-live="polite">
+              <div className="h-2.5 overflow-hidden rounded-full bg-surface2"><div className={`h-full rounded-full ${actual > total ? 'bg-red-500' : 'bg-brand'}`} style={{ width: `${usedPct}%` }} /></div>
+              <p className="text-sm" data-testid="budget-remaining">{actual > total ? <span className="font-semibold text-red-500">เกินงบ {baht(actual - total)}</span> : <>เหลือจากงบ <b>{baht(total - actual)}</b> (ใช้ไปแล้ว {usedPct}%)</>}
+                {planned > total && <span className="ml-2 text-amber-600">· ประมาณการรวมเกินงบ {baht(planned - total)}</span>}</p>
+            </div>
+          )}
+        </div>
+      </section>
+      <p className="no-print text-center text-xs text-muted">ข้อมูลแผนและงบเก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น ไม่ถูกส่งไปที่เซิร์ฟเวอร์ (ล้างข้อมูลเบราว์เซอร์แล้วจะหาย)</p>
+    </div>
+  );
+}
