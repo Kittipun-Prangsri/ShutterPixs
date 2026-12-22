@@ -1,19 +1,27 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Crossfading cover. Auto-advances every 6s; pauses on hover/focus; no auto-advance for prefers-reduced-motion. */
 export function HeroSlides({ slides }: { slides: { src: string; alt: string }[] }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => { setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches); }, []);
+  // Pause while the pointer or keyboard focus is anywhere on the cover (the title/buttons overlay sits above the slides).
+  useEffect(() => {
+    const host = box.current?.parentElement; if (!host) return;
+    const on = () => setPaused(true), off = () => setPaused(false);
+    host.addEventListener('mouseenter', on); host.addEventListener('mouseleave', off); host.addEventListener('focusin', on); host.addEventListener('focusout', off);
+    return () => { host.removeEventListener('mouseenter', on); host.removeEventListener('mouseleave', off); host.removeEventListener('focusin', on); host.removeEventListener('focusout', off); };
+  }, []);
   useEffect(() => {
     if (slides.length < 2 || paused || reduced) return;
     const t = setInterval(() => setI((x) => (x + 1) % slides.length), 6000);
     return () => clearInterval(t);
   }, [slides.length, paused, reduced]);
   return (
-    <div className="absolute inset-0" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}>
+    <div ref={box} className="absolute inset-0">
       {slides.map((s, n) => (
         // eslint-disable-next-line @next/next/no-img-element
         <img key={s.src} src={s.src} referrerPolicy="no-referrer" alt={n === i ? s.alt : ''} aria-hidden={n !== i} loading={n === 0 ? 'eager' : 'lazy'} fetchPriority={n === 0 ? 'high' : 'auto'}

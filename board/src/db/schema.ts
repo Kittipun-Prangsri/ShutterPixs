@@ -86,6 +86,20 @@ export const bookings = board.table('bookings', {
 }, (t) => [index('bookings_date_idx').on(t.eventDate), index('bookings_user_idx').on(t.userId)]);
 
 // ───────── Gallery ─────────
+// Albums group a member's photos (one upload batch / one event). Moderation + curation happen at album level.
+export const albums = board.table('albums', {
+  id: serial('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  category: text('category').notNull(),
+  status: text('status').notNull().default('pending'), // approved | pending | hidden
+  featured: boolean('featured').notNull().default(false), // curated "ผลงานคัดสรร"
+  coverImageId: integer('cover_image_id'),                 // null → first approved photo
+  albumUrl: text('album_url'),                             // Google Photos source (fallback link)
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('albums_user_idx').on(t.userId), index('albums_cat_idx').on(t.category, t.createdAt)]);
+
 export const images = board.table('images', {
   id: serial('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id),
@@ -100,6 +114,9 @@ export const images = board.table('images', {
   externalUrl: text('external_url'), // Google Photos base URL (hotlinked, no file stored; key/thumbKey are '' then)
   albumUrl: text('album_url'),       // the shared album it came from (fallback link)
   heroPinned: boolean('hero_pinned').notNull().default(false), // admin-chosen homepage cover photo
+  albumId: integer('album_id').references(() => albums.id, { onDelete: 'set null' }),
+  status: text('status').notNull().default('approved'),       // approved | pending | hidden — only 'approved' is public (existing rows stay approved)
+  featured: boolean('featured').notNull().default(false),     // admin-curated "ผลงานคัดสรร"
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('images_external_uq').on(t.externalUrl), index('images_org_idx').on(t.organizerId), index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
 

@@ -26,6 +26,7 @@ const registerSchema = z.object({
 });
 
 import { safeNext } from '@/lib/next-path';
+import { resolveAlbum } from '@/lib/albums';
 import { notify, notifyAdmins } from '@/lib/notify';
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
@@ -220,14 +221,12 @@ export async function setBookingStatus(id: string, status: 'pending' | 'confirme
 import { images } from '@/db/schema';
 import { processAndStore, CATEGORY_KEYS, MAX_BYTES } from '@/lib/images';
 import { remove } from '@/lib/storage';
-import { organizers } from '@/db/schema';
+import { organizers, albums } from '@/db/schema';
 import { MAX_ORG_IMAGES } from '@/lib/organizers';
 
 export async function uploadImages(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser();
   if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
-  const category = String(fd.get('category') ?? '');
-  if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
   const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
   const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: 'เลือกรูปอย่างน้อย 1 รูป' };
@@ -243,19 +242,29 @@ export async function uploadImages(_: FormState, fd: FormData): Promise<FormStat
     if (n + files.length > MAX_ORG_IMAGES) return { error: `โปรไฟล์อัปโหลดรูปได้สูงสุด ${MAX_ORG_IMAGES} รูป (ตอนนี้มี ${n})` };
     organizerId = o.id;
   }
+  // Gallery photos go into an album. Members' photos wait for admin approval; admin uploads and organizer-portfolio photos
+  // (gated by the organizer approval, no album) go live.
+  let category = String(fd.get('category') ?? ''); let albumId: number | null = null; let status: 'approved' | 'pending' = 'approved'; let albumNew = false;
+  if (!organizerId) {
+    if (!CATEGORY_KEYS.includes(category) && String(fd.get('albumId') ?? 'new') === 'new') return { error: 'เลือกหมวดหมู่ภาพ' };
+    const al = await resolveAlbum(me, fd); if (!al.ok) return { error: al.error };
+    albumId = al.id; category = al.category; status = al.imageStatus; albumNew = al.created;
+  } else if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
   let ok = 0; const failed: string[] = [];
   for (const f of files) {
     if (f.size > MAX_BYTES) { failed.push(`${f.name} (เกิน 15MB)`); continue; }
     try {
       const r = await processAndStore(Buffer.from(await f.arrayBuffer()));
-      await db.insert(images).values({ userId: me.id, category, caption, organizerId, ...r });
+      await db.insert(images).values({ userId: me.id, category, caption, organizerId, albumId, status, ...r });
       ok++;
     } catch (e) { failed.push(`${f.name} (${e instanceof Error && e.message.startsWith('รองรับ') ? e.message : 'ไฟล์ไม่ถูกต้อง'})`); }
   }
   revalidatePath('/gallery');
+  if (!ok && albumNew && albumId) await db.delete(albums).where(eq(albums.id, albumId)); // nothing uploaded → don't leave an empty album behind
+  if (ok && status === 'pending') await notifyAdmins('image-pending', 'มีอัลบั้ม/รูปในแกลเลอรีรออนุมัติ', '/gallery/review').catch(() => {});
   if (!ok) return { error: `อัปโหลดไม่สำเร็จ: ${failed.join(', ')}` };
   if (failed.length) return { ok: `สำเร็จ ${ok} รูป · ไม่สำเร็จ: ${failed.join(', ')}` };
-  redirect(organizerId ? '/organizers/me' : '/gallery');
+  redirect(organizerId ? '/organizers/me' : status === 'pending' ? '/gallery/mine?sent=1' : `/gallery/album/${albumId}`);
 }
 
 export async function deleteImage(id: number) {
@@ -265,7 +274,7 @@ export async function deleteImage(id: number) {
   await db.delete(images).where(eq(images.id, id));
   await remove(img.key); await remove(img.thumbKey);
   revalidatePath('/gallery');
-  redirect('/gallery');
+  redirect(img.albumId ? `/gallery/album/${img.albumId}` : '/gallery');
 }
 
 // ───────── Google Photos album import (hotlink only — no files are downloaded or stored) ─────────
@@ -274,18 +283,18 @@ import { fetchAlbum } from '@/lib/gphotos';
 export async function importAlbum(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser();
   if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
-  const category = String(fd.get('category') ?? '');
-  if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
   if (fd.get('rights') !== 'on') return { error: 'กรุณายืนยันว่าคุณเป็นเจ้าของรูปหรือได้รับอนุญาตให้เผยแพร่' };
   if (!rateLimit(`gpimport:${me.id}`, 6, 60 * 60_000)) return { error: 'นำเข้าถี่เกินไป รอสักครู่' };
   const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
   const album = await fetchAlbum(String(fd.get('url') ?? ''));
   if (!album.ok) return { error: album.error };
-  const rows = album.images.map((x) => ({ userId: me.id, category, caption, key: '', thumbKey: '', bytes: 0, width: x.width, height: x.height, externalUrl: x.url, albumUrl: album.albumUrl }));
+  const al = await resolveAlbum(me, fd, album.albumUrl); if (!al.ok) return { error: al.error };
+  const rows = album.images.map((x) => ({ userId: me.id, category: al.category, caption, albumId: al.id, key: '', thumbKey: '', bytes: 0, width: x.width, height: x.height, externalUrl: x.url, albumUrl: album.albumUrl, status: al.imageStatus }));
   const ins = await db.insert(images).values(rows).onConflictDoNothing().returning({ id: images.id });
   revalidatePath('/gallery');
-  if (!ins.length) return { error: 'รูปในอัลบั้มนี้ถูกนำเข้าไว้แล้วทั้งหมด' };
-  redirect('/gallery');
+  if (!ins.length) { if (al.created) await db.delete(albums).where(eq(albums.id, al.id)); return { error: 'รูปในอัลบั้มนี้ถูกนำเข้าไว้แล้วทั้งหมด' }; }
+  if (me.role !== 'admin') { await notifyAdmins('image-pending', 'มีอัลบั้ม/รูปในแกลเลอรีรออนุมัติ', '/gallery/review').catch(() => {}); redirect('/gallery/mine?sent=1'); }
+  redirect(`/gallery/album/${al.id}`);
 }
 
 /** Admin only: pin/unpin a photo as a homepage cover slide (pinned photos come first, even if portrait). */
@@ -293,4 +302,67 @@ export async function toggleHeroPin(id: number) {
   const me = await currentUser(); if (me?.role !== 'admin' || !Number.isInteger(id)) return;
   await db.update(images).set({ heroPinned: sql`not ${images.heroPinned}` }).where(eq(images.id, id));
   revalidatePath('/'); revalidatePath(`/gallery/${id}`);
+}
+
+/** Admin: approve / hide a gallery photo. The owner is told about the decision. */
+export async function reviewImage(id: number, decision: 'approved' | 'hidden') {
+  const me = await currentUser(); if (me?.role !== 'admin' || !Number.isInteger(id) || !['approved', 'hidden'].includes(decision)) return;
+  const [img] = await db.update(images).set({ status: decision, ...(decision === 'hidden' ? { featured: false, heroPinned: false } : {}) }).where(eq(images.id, id)).returning({ userId: images.userId });
+  if (img && img.userId !== me.id) {
+    await notify(img.userId, 'image-review', decision === 'approved' ? 'รูปของคุณได้รับการอนุมัติและแสดงในแกลเลอรีแล้ว' : 'รูปของคุณถูกซ่อนจากแกลเลอรี', decision === 'approved' ? `/gallery/${id}` : '/gallery/mine').catch(() => {});
+  }
+  revalidatePath('/gallery'); revalidatePath('/gallery/review'); revalidatePath('/'); revalidatePath(`/gallery/${id}`);
+}
+
+/** Admin: add/remove an album in the curated "ผลงานคัดสรร" tab (only approved albums can be featured). */
+export async function toggleAlbumFeatured(id: number) {
+  const me = await currentUser(); if (me?.role !== 'admin' || !Number.isInteger(id)) return;
+  await db.update(albums).set({ featured: sql`not ${albums.featured}` }).where(and(eq(albums.id, id), eq(albums.status, 'approved')));
+  revalidatePath('/gallery'); revalidatePath(`/gallery/album/${id}`); revalidatePath('/');
+}
+
+/** Admin: approve (also approves the album's pending photos) or hide a whole album. The owner is notified. */
+export async function reviewAlbum(id: number, decision: 'approved' | 'hidden') {
+  const me = await currentUser(); if (me?.role !== 'admin' || !Number.isInteger(id) || !['approved', 'hidden'].includes(decision)) return;
+  const [al] = await db.update(albums).set({ status: decision, ...(decision === 'hidden' ? { featured: false } : {}) }).where(eq(albums.id, id)).returning({ userId: albums.userId, title: albums.title });
+  if (!al) return;
+  if (decision === 'approved') await db.update(images).set({ status: 'approved' }).where(and(eq(images.albumId, id), eq(images.status, 'pending')));
+  else await db.update(images).set({ status: 'hidden', heroPinned: false }).where(eq(images.albumId, id));
+  if (al.userId !== me.id) await notify(al.userId, 'album-review', decision === 'approved' ? `อัลบั้ม "${al.title}" ได้รับการอนุมัติและแสดงในแกลเลอรีแล้ว` : `อัลบั้ม "${al.title}" ถูกซ่อนจากแกลเลอรี`, decision === 'approved' ? `/gallery/album/${id}` : '/gallery/mine').catch(() => {});
+  revalidatePath('/gallery'); revalidatePath('/gallery/review'); revalidatePath('/'); revalidatePath(`/gallery/album/${id}`);
+}
+
+/** Owner/admin: rename or re-describe an album. */
+export async function updateAlbum(id: number, _: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser(); if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  const [al] = await db.select().from(albums).where(eq(albums.id, id)).limit(1);
+  if (!al || (al.userId !== me.id && me.role !== 'admin')) return { error: 'ไม่มีสิทธิ์' };
+  const title = String(fd.get('title') ?? '').trim().slice(0, 80); if (!title) return { error: 'กรอกชื่ออัลบั้ม' };
+  await db.update(albums).set({ title, description: String(fd.get('description') ?? '').trim().slice(0, 300) }).where(eq(albums.id, id));
+  revalidatePath(`/gallery/album/${id}`); revalidatePath('/gallery');
+  return { ok: 'บันทึกแล้ว' };
+}
+
+/** Owner/admin: use this photo as the album cover. */
+export async function setAlbumCover(albumId: number, imageId: number) {
+  const me = await currentUser(); if (!me) return;
+  const [al] = await db.select().from(albums).where(eq(albums.id, albumId)).limit(1);
+  if (!al || (al.userId !== me.id && me.role !== 'admin')) return;
+  const [img] = await db.select({ id: images.id }).from(images).where(and(eq(images.id, imageId), eq(images.albumId, albumId))).limit(1);
+  if (!img) return;
+  await db.update(albums).set({ coverImageId: img.id }).where(eq(albums.id, albumId));
+  revalidatePath(`/gallery/album/${albumId}`); revalidatePath('/gallery');
+}
+
+/** Owner/admin: delete an album together with all its photos (files included). */
+export async function deleteAlbum(id: number) {
+  const me = await currentUser(); if (!me) return;
+  const [al] = await db.select().from(albums).where(eq(albums.id, id)).limit(1);
+  if (!al || (al.userId !== me.id && me.role !== 'admin')) return;
+  const imgs = await db.select().from(images).where(eq(images.albumId, id));
+  await db.delete(images).where(eq(images.albumId, id));
+  await db.delete(albums).where(eq(albums.id, id));
+  for (const i of imgs) { await remove(i.key); await remove(i.thumbKey); }
+  revalidatePath('/gallery'); revalidatePath('/gallery/mine'); revalidatePath('/');
+  redirect('/gallery');
 }

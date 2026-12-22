@@ -71,6 +71,20 @@
       "when": 1797919955237,
       "tag": "0009_nice_havok",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797920324375,
+      "tag": "0010_modern_bucky",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797920721246,
+      "tag": "0011_rich_queen_noir",
+      "breakpoints": true
     }
   ]
 }
