@@ -1,4 +1,5 @@
 'use server';
+import { fstr, formObj } from '@/lib/cleanq';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { and, eq, sql } from 'drizzle-orm';
@@ -12,7 +13,7 @@ import { isValidDate } from '@/lib/dates';
 import { THEMES, MAX_INVITATIONS, MAX_RSVPS, safeUrl, rsvpAccepting } from '@/lib/invitations';
 import type { FormState } from './actions';
 
-const s = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
+const s = (fd: FormData, k: string, max: number) => fstr(fd.get(k) ?? '').trim().slice(0, max);
 
 function parseFields(fd: FormData) {
   const groom = s(fd, 'groom', 60), bride = s(fd, 'bride', 60), venue = s(fd, 'venue', 160), eventDate = s(fd, 'eventDate', 10);
@@ -21,7 +22,7 @@ function parseFields(fd: FormData) {
   const eventTime = s(fd, 'eventTime', 5); if (eventTime && !/^\d{2}:\d{2}$/.test(eventTime)) return { error: 'เวลาไม่ถูกต้อง' };
   const rawMap = s(fd, 'mapUrl', 500); const mapUrl = rawMap ? safeUrl(rawMap) : '';
   if (rawMap && !mapUrl) return { error: 'ลิงก์แผนที่ต้องขึ้นต้นด้วย http:// หรือ https://' };
-  const theme = THEMES.some((t) => t[0] === fd.get('theme')) ? String(fd.get('theme')) : 'rose';
+  const theme = THEMES.some((t) => t[0] === fd.get('theme')) ? fstr(fd.get('theme')) : 'rose';
   return { v: { groom, bride, venue, eventDate, eventTime, mapUrl, message: s(fd, 'message', 600), theme } };
 }
 

@@ -1,8 +1,9 @@
 import { threadRows } from '@/lib/queries';
+import { cleanQ } from '@/lib/cleanq';
 import { ThreadCard } from '@/components/ThreadCard';
 export const dynamic = 'force-dynamic';
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const q = ((await searchParams).q ?? '').trim().slice(0, 100);
+  const q = cleanQ((await searchParams).q);
   const rows = q ? await threadRows({ q, limit: 40 }) : [];
   return (
     <div className="space-y-4">

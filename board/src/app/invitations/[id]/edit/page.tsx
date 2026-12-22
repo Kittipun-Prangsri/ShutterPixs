@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { toId } from '@/lib/ids';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { invitations } from '@/db/schema';
@@ -11,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Edit({ params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser(); if (!me) redirect('/login?next=/invitations');
-  const id = Number((await params).id); if (!Number.isInteger(id)) notFound();
+  const id = toId((await params).id); if (!id) notFound();
   const [inv] = await db.select().from(invitations).where(and(eq(invitations.id, id), eq(invitations.ownerId, me.id))).limit(1);
   if (!inv) notFound();
   return (

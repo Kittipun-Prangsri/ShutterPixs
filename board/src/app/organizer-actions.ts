@@ -1,4 +1,5 @@
 'use server';
+import { fstr, formObj } from '@/lib/cleanq';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { eq } from 'drizzle-orm';
@@ -10,7 +11,7 @@ import { notify, notifyAdmins } from '@/lib/notify';
 import { ORG_EVENT_KEYS, myOrganizer } from '@/lib/organizers';
 import type { FormState } from './actions';
 
-const clean = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
+const clean = (fd: FormData, k: string, max: number) => fstr(fd.get(k) ?? '').trim().slice(0, max);
 /** https only — blocks javascript:/data: URLs that could be rendered as links later. */
 const httpsUrl = (v: string) => v === '' || /^https:\/\/[^\s<>"']+$/i.test(v);
 const price = (fd: FormData, k: string): number | null | 'bad' => {
@@ -53,7 +54,7 @@ export async function saveOrganizer(_: FormState, fd: FormData): Promise<FormSta
 
 export async function reviewOrganizer(fd: FormData) {
   const me = await currentUser(); if (me?.role !== 'admin') return;
-  const id = Number(fd.get('id')); const decision = String(fd.get('decision'));
+  const id = Number(fd.get('id')); const decision = fstr(fd.get('decision'));
   if (!Number.isInteger(id) || !['approved', 'rejected', 'pending'].includes(decision)) return;
   const reason = clean(fd, 'reason', 300);
   const [org] = await db.update(organizers).set({ status: decision as 'approved' | 'rejected' | 'pending', rejectReason: decision === 'rejected' ? reason : '' }).where(eq(organizers.id, id)).returning();

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { toId } from '@/lib/ids';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { and, desc, eq, gt, lt, asc, sql } from 'drizzle-orm';
@@ -15,14 +16,14 @@ import { deleteImage, toggleHeroPin, reviewImage, setAlbumCover } from '../../ac
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const id = Number((await params).id);
-  const [i] = Number.isInteger(id) ? await db.select().from(images).where(eq(images.id, id)).limit(1) : [];
+  const id = toId((await params).id);
+  const [i] = id ? await db.select().from(images).where(eq(images.id, id)).limit(1) : [];
   return { title: i?.caption || 'รูปภาพ', openGraph: i ? { images: [imgSrc(i, 'thumb')] } : undefined };
 }
 
 export default async function ImagePage({ params }: { params: Promise<{ id: string }> }) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id < 1) notFound();
+  const id = toId((await params).id);
+  if (!id) notFound();
   const [row] = await db.select({ i: images, u: users }).from(images).innerJoin(users, eq(users.id, images.userId)).where(eq(images.id, id)).limit(1);
   if (!row) notFound();
   const me0 = await currentUser();

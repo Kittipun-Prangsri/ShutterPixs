@@ -9,6 +9,7 @@ import { setBookingStatus, setBookingPaid, blockDate, unblockDate } from '../../
 import { bookingBlocks } from '@/db/schema';
 import { asc, gte } from 'drizzle-orm';
 import { todayTH } from '@/lib/dates';
+import { cleanQ } from '@/lib/cleanq';
 import { Form, Field } from '@/components/Form';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'จัดการคิวจอง', robots: { index: false } };
@@ -21,7 +22,7 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
   if (me?.role !== 'admin') notFound(); // hide the page's existence from everyone else
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.s) ? (sp.s as 'all' | 'pending' | 'upcoming') : 'all';
-  const q = (sp.q ?? '').trim().slice(0, 60);
+  const q = cleanQ(sp.q, 60);
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
   const conds: SQL[] = [];
   if (tab === 'pending') conds.push(eq(bookings.status, 'pending'));

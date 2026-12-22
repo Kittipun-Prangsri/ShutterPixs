@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { toId } from '@/lib/ids';
 import Link from 'next/link';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -10,8 +11,8 @@ import { imgSrc } from '@/lib/imgsrc';
 export const metadata = { title: 'แจ้งลบรูปภาพ', robots: { index: false } };
 
 export default async function ReportImage({ params }: { params: Promise<{ id: string }> }) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id < 1) notFound();
+  const id = toId((await params).id);
+  if (!id) notFound();
   const [img] = await db.select().from(images).where(eq(images.id, id)).limit(1);
   if (!img) notFound();
   return (

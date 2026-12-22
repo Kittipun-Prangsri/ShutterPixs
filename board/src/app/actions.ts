@@ -1,4 +1,5 @@
 'use server';
+import { fstr, formObj } from '@/lib/cleanq';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
@@ -32,7 +33,7 @@ import { pushAdmin } from '@/lib/line';
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`reg:${await ip()}`, 5, 60 * 60_000)) return { error: 'สมัครบ่อยเกินไป ลองใหม่ภายหลัง' };
-  const p = registerSchema.safeParse(Object.fromEntries(fd));
+  const p = registerSchema.safeParse(formObj(fd));
   if (!p.success) return { error: first(p.error) };
   const { username, email, password, displayName } = p.data;
   const dup = await db.select({ id: users.id }).from(users).where(sql`${users.username} = ${username} or ${users.email} = ${email}`).limit(1);
@@ -45,8 +46,8 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
-  const id = String(fd.get('id') ?? '').trim().toLowerCase();
-  const password = String(fd.get('password') ?? '');
+  const id = fstr(fd.get('id') ?? '').trim().toLowerCase();
+  const password = fstr(fd.get('password') ?? '');
   if (!rateLimit(`login:${await ip()}:${id}`, 8, 10 * 60_000)) return { error: 'พยายามเข้าสู่ระบบบ่อยเกินไป ลองใหม่ใน 10 นาที' };
   const [u] = await db.select().from(users).where(sql`${users.username} = ${id} or ${users.email} = ${id}`).limit(1);
   // compare even when user is missing to keep timing similar
@@ -69,7 +70,7 @@ export async function createThread(_: FormState, fd: FormData): Promise<FormStat
   const me = await currentUser();
   if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
   if (!rateLimit(`thread:${me.id}`, 5, 10 * 60_000)) return { error: 'โพสต์ถี่เกินไป รอสักครู่' };
-  const p = threadSchema.safeParse(Object.fromEntries(fd));
+  const p = threadSchema.safeParse(formObj(fd));
   if (!p.success) return { error: first(p.error) };
   const [t] = await db.insert(threads).values({ ...p.data, authorId: me.id }).returning({ id: threads.id });
   revalidatePath('/');
@@ -84,7 +85,7 @@ export async function createPost(_: FormState, fd: FormData): Promise<FormState>
     threadId: z.coerce.number().int().positive(),
     body: z.string().trim().min(1, 'พิมพ์ข้อความก่อน').max(10000),
     parentId: z.coerce.number().int().positive().optional().catch(undefined),
-  }).safeParse(Object.fromEntries(fd));
+  }).safeParse(formObj(fd));
   if (!p.success) return { error: first(p.error) };
   const [t] = await db.select().from(threads).where(eq(threads.id, p.data.threadId)).limit(1);
   if (!t) return { error: 'ไม่พบกระทู้' };
@@ -136,7 +137,7 @@ const bookingSchema = z.object({
 
 export async function createBooking(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`book:${await ip()}`, 5, 60 * 60_000)) return { error: 'จองถี่เกินไป ลองใหม่ภายหลัง' };
-  const p = bookingSchema.safeParse(Object.fromEntries(fd));
+  const p = bookingSchema.safeParse(formObj(fd));
   if (!p.success) return { error: first(p.error) };
   const { eventDate } = p.data;
   if (!isValidDate(eventDate)) return { error: 'วันที่ไม่ถูกต้อง' };
@@ -182,8 +183,8 @@ const digits = (s: string) => s.replace(/\D/g, '');
 /** Customer self-service: needs BOTH booking id and the phone used, so ids can't be enumerated. */
 export async function lookupBooking(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`lookup:${await ip()}`, 10, 10 * 60_000)) return { error: 'ค้นหาถี่เกินไป ลองใหม่ใน 10 นาที' };
-  const id = String(fd.get('id') ?? '').trim().toUpperCase().slice(0, 30);
-  const phone = digits(String(fd.get('phone') ?? ''));
+  const id = fstr(fd.get('id') ?? '').trim().toUpperCase().slice(0, 30);
+  const phone = digits(fstr(fd.get('phone') ?? ''));
   const notFound = { error: 'ไม่พบรายการ ตรวจสอบรหัสจองและเบอร์โทรอีกครั้ง' };
   if (!id || phone.length < 9) return notFound;
   const [b] = await db.select().from(bookings).where(eq(bookings.id, id)).limit(1);
@@ -213,7 +214,7 @@ export async function cancelMyBooking(id: string) {
 
 export async function blockDate(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser(); if (me?.role !== 'admin') return { error: 'ไม่มีสิทธิ์' };
-  const date = String(fd.get('date') ?? ''); const reason = String(fd.get('reason') ?? '').trim().slice(0, 100);
+  const date = fstr(fd.get('date') ?? ''); const reason = fstr(fd.get('reason') ?? '').trim().slice(0, 100);
   if (!isValidDate(date)) return { error: 'วันที่ไม่ถูกต้อง' };
   await db.insert(bookingBlocks).values({ date, reason }).onConflictDoUpdate({ target: bookingBlocks.date, set: { reason } });
   revalidatePath('/booking/admin'); revalidatePath('/booking/calendar');
@@ -235,8 +236,8 @@ export async function setBookingStatus(id: string, status: 'pending' | 'confirme
 /** Admin records money received for a booking (deposit/full). Clamped to 0..totalPrice so the books can't go negative or over. */
 export async function setBookingPaid(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser(); if (me?.role !== 'admin') return { error: 'ไม่มีสิทธิ์' };
-  const id = String(fd.get('id') ?? '').slice(0, 30);
-  const raw = Number(String(fd.get('paid') ?? '').replace(/,/g, '').trim());
+  const id = fstr(fd.get('id') ?? '').slice(0, 30);
+  const raw = Number(fstr(fd.get('paid') ?? '').replace(/,/g, '').trim());
   if (!id || !Number.isFinite(raw) || raw < 0) return { error: 'จำนวนเงินไม่ถูกต้อง' };
   const [cur] = await db.select({ total: bookings.totalPrice }).from(bookings).where(eq(bookings.id, id)).limit(1);
   if (!cur) return { error: 'ไม่พบรายการจอง' };
@@ -256,7 +257,7 @@ import { MAX_ORG_IMAGES } from '@/lib/organizers';
 export async function uploadImages(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser();
   if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
-  const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
+  const caption = fstr(fd.get('caption') ?? '').trim().slice(0, 200);
   const files = fd.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: 'เลือกรูปอย่างน้อย 1 รูป' };
   if (files.length > 12) return { error: 'อัปโหลดได้ครั้งละไม่เกิน 12 รูป' };
@@ -273,9 +274,9 @@ export async function uploadImages(_: FormState, fd: FormData): Promise<FormStat
   }
   // Gallery photos go into an album. Members' photos wait for admin approval; admin uploads and organizer-portfolio photos
   // (gated by the organizer approval, no album) go live.
-  let category = String(fd.get('category') ?? ''); let albumId: number | null = null; let status: 'approved' | 'pending' = 'approved'; let albumNew = false;
+  let category = fstr(fd.get('category') ?? ''); let albumId: number | null = null; let status: 'approved' | 'pending' = 'approved'; let albumNew = false;
   if (!organizerId) {
-    if (!CATEGORY_KEYS.includes(category) && String(fd.get('albumId') ?? 'new') === 'new') return { error: 'เลือกหมวดหมู่ภาพ' };
+    if (!CATEGORY_KEYS.includes(category) && fstr(fd.get('albumId') ?? 'new') === 'new') return { error: 'เลือกหมวดหมู่ภาพ' };
     const al = await resolveAlbum(me, fd); if (!al.ok) return { error: al.error };
     albumId = al.id; category = al.category; status = al.imageStatus; albumNew = al.created;
   } else if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
@@ -314,8 +315,8 @@ export async function importAlbum(_: FormState, fd: FormData): Promise<FormState
   if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
   if (fd.get('rights') !== 'on') return { error: 'กรุณายืนยันว่าคุณเป็นเจ้าของรูปหรือได้รับอนุญาตให้เผยแพร่' };
   if (!rateLimit(`gpimport:${me.id}`, 6, 60 * 60_000)) return { error: 'นำเข้าถี่เกินไป รอสักครู่' };
-  const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
-  const album = await fetchAlbum(String(fd.get('url') ?? ''));
+  const caption = fstr(fd.get('caption') ?? '').trim().slice(0, 200);
+  const album = await fetchAlbum(fstr(fd.get('url') ?? ''));
   if (!album.ok) return { error: album.error };
   const al = await resolveAlbum(me, fd, album.albumUrl); if (!al.ok) return { error: al.error };
   const rows = album.images.map((x) => ({ userId: me.id, category: al.category, caption, albumId: al.id, key: '', thumbKey: '', bytes: 0, width: x.width, height: x.height, externalUrl: x.url, albumUrl: album.albumUrl, status: al.imageStatus }));
@@ -366,8 +367,8 @@ export async function updateAlbum(id: number, _: FormState, fd: FormData): Promi
   const me = await currentUser(); if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
   const [al] = await db.select().from(albums).where(eq(albums.id, id)).limit(1);
   if (!al || (al.userId !== me.id && me.role !== 'admin')) return { error: 'ไม่มีสิทธิ์' };
-  const title = String(fd.get('title') ?? '').trim().slice(0, 80); if (!title) return { error: 'กรอกชื่ออัลบั้ม' };
-  await db.update(albums).set({ title, description: String(fd.get('description') ?? '').trim().slice(0, 300) }).where(eq(albums.id, id));
+  const title = fstr(fd.get('title') ?? '').trim().slice(0, 80); if (!title) return { error: 'กรอกชื่ออัลบั้ม' };
+  await db.update(albums).set({ title, description: fstr(fd.get('description') ?? '').trim().slice(0, 300) }).where(eq(albums.id, id));
   revalidatePath(`/gallery/album/${id}`); revalidatePath('/gallery');
   return { ok: 'บันทึกแล้ว' };
 }

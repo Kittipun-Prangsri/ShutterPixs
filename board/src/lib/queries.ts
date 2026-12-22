@@ -1,14 +1,16 @@
 import 'server-only';
 import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
+import { cleanQ } from './cleanq';
 import { threads, categories, users } from '@/db/schema';
 
 export function threadRows(opts: { categoryId?: number; authorId?: string; q?: string; limit?: number; offset?: number }) {
   const conds: SQL[] = [];
   if (opts.categoryId) conds.push(eq(threads.categoryId, opts.categoryId));
   if (opts.authorId) conds.push(eq(threads.authorId, opts.authorId));
-  if (opts.q) {
-    const like = `%${opts.q.replace(/[%_\\]/g, '\\$&')}%`;
+  const q = cleanQ(opts.q);
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
     conds.push(or(ilike(threads.title, like), ilike(threads.body, like))!);
   }
   return db.select({

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { toId } from '@/lib/ids';
 import type { Metadata } from 'next';
 import { and, asc, eq } from 'drizzle-orm';
 import { ExternalLink, Plus, Star, Trash2 } from 'lucide-react';
@@ -14,7 +15,7 @@ import { deleteAlbum, reviewAlbum, toggleAlbumFeatured } from '../../../actions'
 export const dynamic = 'force-dynamic';
 
 const load = async (raw: string) => {
-  const id = Number(raw); if (!Number.isInteger(id) || id < 1) return null;
+  const id = toId(raw); if (!id) return null;
   const [row] = await db.select({ a: albums, u: users }).from(albums).innerJoin(users, eq(users.id, albums.userId)).where(eq(albums.id, id)).limit(1);
   return row ?? null;
 };

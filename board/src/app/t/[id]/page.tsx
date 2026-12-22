@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { toId } from '@/lib/ids';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { asc, eq, sql } from 'drizzle-orm';
@@ -20,13 +21,13 @@ async function load(id: number) {
   return t;
 }
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const id = Number((await params).id); const r = Number.isInteger(id) ? await load(id) : null;
+  const id = toId((await params).id); const r = id ? await load(id) : null;
   return { title: r?.t.title ?? 'ไม่พบกระทู้', description: r?.t.body.slice(0, 150) };
 }
 
 export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reply?: string }> }) {
-  const id = Number((await params).id);
-  if (!Number.isInteger(id) || id < 1) notFound();
+  const id = toId((await params).id);
+  if (!id) notFound();
   const row = await load(id); if (!row) notFound();
   const me = await currentUser();
   await db.update(threads).set({ views: sql`${threads.views} + 1` }).where(eq(threads.id, id));
