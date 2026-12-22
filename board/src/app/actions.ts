@@ -12,7 +12,8 @@ import { rateLimit } from '@/lib/rate';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
-async function ip() { const h = await headers(); return h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'; }
+// Behind Cloudflare Tunnel the app only listens on 127.0.0.1, so cf-connecting-ip (set by Cloudflare) can be trusted.
+async function ip() { const h = await headers(); return h.get('cf-connecting-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'; }
 const first = (e: z.ZodError) => e.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง';
 
 // ───────── Auth ─────────
