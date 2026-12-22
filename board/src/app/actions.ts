@@ -2,11 +2,13 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { db } from '@/db';
-import { users, threads, posts, threadLikes, postLikes, packages, bookings } from '@/db/schema';
+import { users, threads, posts, threadLikes, postLikes, packages, bookings, bookingBlocks } from '@/db/schema';
+import { DAILY_CAPACITY, ACTIVE } from '@/lib/availability';
+import { isValidDate, todayTH, addMonths, MAX_MONTHS_AHEAD } from '@/lib/dates';
 import { createSession, destroySession, currentUser, hashPassword, verifyPassword, isMod } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate';
 
@@ -132,23 +134,73 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
   if (!rateLimit(`book:${await ip()}`, 5, 60 * 60_000)) return { error: 'จองถี่เกินไป ลองใหม่ภายหลัง' };
   const p = bookingSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return { error: first(p.error) };
-  const today = new Date().toISOString().slice(0, 10);
-  if (p.data.eventDate < today) return { error: 'ไม่สามารถจองวันที่ผ่านมาแล้ว' };
+  const { eventDate } = p.data;
+  if (!isValidDate(eventDate)) return { error: 'วันที่ไม่ถูกต้อง' };
+  if (eventDate < todayTH()) return { error: 'ไม่สามารถจองวันที่ผ่านมาแล้ว' };
+  if (eventDate > `${addMonths(todayTH().slice(0, 7), MAX_MONTHS_AHEAD)}-28`) return { error: `จองล่วงหน้าได้ไม่เกิน ${MAX_MONTHS_AHEAD} เดือน` };
   const [pkg] = await db.select().from(packages).where(and(eq(packages.id, p.data.packageId), eq(packages.active, true))).limit(1);
   if (!pkg) return { error: 'ไม่พบแพ็กเกจนี้' };
   const me = await currentUser();
-  const day = p.data.eventDate.replaceAll('-', '');
-  // random 6-digit suffix; retry on the (rare) primary-key collision instead of overwriting
+  const day = eventDate.replaceAll('-', '');
+
+  // Check capacity and insert atomically. The advisory lock serialises concurrent bookings for the same date,
+  // so two customers can never both take the last slot.
   for (let i = 0; i < 5; i++) {
     const id = `SP-${day}-${randomInt(100000, 999999)}`;
-    const r = await db.insert(bookings).values({
-      id, userId: me?.id ?? null, packageId: pkg.id, customerName: p.data.customerName, customerPhone: p.data.customerPhone,
-      customerLineId: p.data.customerLineId || null, eventType: pkg.eventType, eventDate: p.data.eventDate,
-      totalPrice: pkg.price, details: p.data.details ?? '',
-    }).onConflictDoNothing().returning({ id: bookings.id });
-    if (r.length) redirect(`/booking/success?id=${id}`);
+    const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'booking:' + eventDate}))`);
+      const [blk] = await tx.select().from(bookingBlocks).where(eq(bookingBlocks.date, eventDate)).limit(1);
+      if (blk) return 'blocked' as const;
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(bookings).where(and(eq(bookings.eventDate, eventDate), inArray(bookings.status, [...ACTIVE])));
+      if (n >= DAILY_CAPACITY) return 'full' as const;
+      const r = await tx.insert(bookings).values({
+        id, userId: me?.id ?? null, packageId: pkg.id, customerName: p.data.customerName, customerPhone: p.data.customerPhone,
+        customerLineId: p.data.customerLineId || null, eventType: pkg.eventType, eventDate,
+        totalPrice: pkg.price, details: p.data.details ?? '',
+      }).onConflictDoNothing().returning({ id: bookings.id });
+      return r.length ? ('ok' as const) : ('retry' as const);
+    });
+    if (result === 'blocked') return { error: 'วันนี้ช่างภาพไม่รับงาน กรุณาเลือกวันอื่น (ดูปฏิทินคิวว่าง)' };
+    if (result === 'full') return { error: 'วันนี้คิวเต็มแล้ว กรุณาเลือกวันอื่น (ดูปฏิทินคิวว่าง)' };
+    if (result === 'ok') redirect(`/booking/success?id=${id}`);
   }
   return { error: 'ระบบไม่สามารถสร้างรหัสจองได้ กรุณาลองอีกครั้ง' };
+}
+
+const STATUS_TH = { pending: 'รอยืนยัน', confirmed: 'ยืนยันแล้ว', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก' } as const;
+const digits = (s: string) => s.replace(/\D/g, '');
+
+/** Customer self-service: needs BOTH booking id and the phone used, so ids can't be enumerated. */
+export async function lookupBooking(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`lookup:${await ip()}`, 10, 10 * 60_000)) return { error: 'ค้นหาถี่เกินไป ลองใหม่ใน 10 นาที' };
+  const id = String(fd.get('id') ?? '').trim().toUpperCase().slice(0, 30);
+  const phone = digits(String(fd.get('phone') ?? ''));
+  const notFound = { error: 'ไม่พบรายการ ตรวจสอบรหัสจองและเบอร์โทรอีกครั้ง' };
+  if (!id || phone.length < 9) return notFound;
+  const [b] = await db.select().from(bookings).where(eq(bookings.id, id)).limit(1);
+  if (!b || digits(b.customerPhone) !== phone) return notFound;
+  const [pkg] = await db.select({ name: packages.name }).from(packages).where(eq(packages.id, b.packageId)).limit(1);
+  let queue = '';
+  if (b.status === 'pending' || b.status === 'confirmed') {
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(bookings)
+      .where(and(eq(bookings.eventDate, b.eventDate), inArray(bookings.status, [...ACTIVE]), sql`${bookings.createdAt} <= ${b.createdAt}`));
+    queue = ` · เป็นคิวที่ ${n} ของวันที่ ${b.eventDate}`;
+  }
+  return { ok: `${b.id}: ${STATUS_TH[b.status]} · ${pkg?.name ?? ''} · งานวันที่ ${b.eventDate} · ฿${b.totalPrice.toLocaleString('th-TH')}${queue}` };
+}
+
+export async function blockDate(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser(); if (me?.role !== 'admin') return { error: 'ไม่มีสิทธิ์' };
+  const date = String(fd.get('date') ?? ''); const reason = String(fd.get('reason') ?? '').trim().slice(0, 100);
+  if (!isValidDate(date)) return { error: 'วันที่ไม่ถูกต้อง' };
+  await db.insert(bookingBlocks).values({ date, reason }).onConflictDoUpdate({ target: bookingBlocks.date, set: { reason } });
+  revalidatePath('/booking/admin'); revalidatePath('/booking/calendar');
+  return { ok: `ปิดรับวันที่ ${date} แล้ว` };
+}
+export async function unblockDate(date: string) {
+  const me = await currentUser(); if (me?.role !== 'admin') return;
+  await db.delete(bookingBlocks).where(eq(bookingBlocks.date, date));
+  revalidatePath('/booking/admin'); revalidatePath('/booking/calendar');
 }
 
 export async function setBookingStatus(id: string, status: 'pending' | 'confirmed' | 'completed' | 'cancelled') {

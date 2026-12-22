@@ -22,7 +22,7 @@ Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind v4 · Drizzle 
 - [ ] CSRF/Origin check เพิ่ม, CSP header, security headers
 - [ ] ยืนยันอีเมล, ลืมรหัสผ่าน, ลบ/แก้ไขโพสต์ของตัวเอง
 - [ ] ค้นหาภาษาไทยที่ดีขึ้น (pg_trgm หรือ Meilisearch) — ตอนนี้ใช้ ILIKE
-- [ ] ป้องกันจองวันซ้ำ / จำกัดคิวต่อวัน
+- [x] ปฏิทินคิวว่าง `/booking/calendar`, จำกัดคิวต่อวัน (`BOOKING_DAILY_CAPACITY`, advisory lock กันจองชนกัน), ปิดวันโดย admin, เช็คสถานะ+ลำดับคิว `/booking/status`
 
 ### ระยะที่ 3 — ประสบการณ์ชุมชน
 - [x] อัปโหลดรูป + แกลเลอรี `/gallery` (sharp → WebP 2400px + thumbnail 640px, ลบ EXIF, หมุนตาม orientation, เก็บบนดิสก์ผ่าน `lib/storage.ts`)

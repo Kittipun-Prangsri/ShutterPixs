@@ -98,3 +98,10 @@ export const images = board.table('images', {
   bytes: integer('bytes').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
+
+// Days the photographer is unavailable (holiday, other job…). Admin-managed.
+export const bookingBlocks = board.table('booking_blocks', {
+  date: text('date').primaryKey(), // YYYY-MM-DD
+  reason: text('reason').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

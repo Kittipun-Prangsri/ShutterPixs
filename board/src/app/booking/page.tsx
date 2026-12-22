@@ -1,22 +1,27 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { asc, eq } from 'drizzle-orm';
 import { Check } from 'lucide-react';
 import { db } from '@/db';
 import { packages } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { baht } from '@/lib/format';
+import { todayTH, isValidDate } from '@/lib/dates';
 import { Form, Field } from '@/components/Form';
 import { createBooking } from '../actions';
 export const metadata: Metadata = { title: 'จองช่างภาพ' };
 export const dynamic = 'force-dynamic';
 const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 อื่น ๆ' };
 
-export default async function Booking() {
+export default async function Booking({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const pre = (await searchParams).date;
   const [pkgs, me] = await Promise.all([db.select().from(packages).where(eq(packages.active, true)).orderBy(asc(packages.eventType), asc(packages.price)), currentUser()]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayTH();
+  const preDate = pre && isValidDate(pre) && pre >= today ? pre : undefined;
   return (
     <div className="space-y-8">
-      <header><h1 className="text-3xl font-extrabold">จองช่างภาพ</h1><p className="text-muted">เลือกแพ็กเกจและวันงาน เราจะติดต่อกลับเพื่อยืนยันคิว</p></header>
+      <header><h1 className="text-3xl font-extrabold">จองช่างภาพ</h1><p className="text-muted">เลือกแพ็กเกจและวันงาน เราจะติดต่อกลับเพื่อยืนยันคิว</p>
+        <div className="mt-3 flex flex-wrap gap-2"><Link href="/booking/calendar" className="btn btn-ghost !py-2 text-sm">📅 ดูปฏิทินคิวว่าง</Link><Link href="/booking/status" className="btn btn-ghost !py-2 text-sm">🔎 เช็คสถานะการจอง</Link></div></header>
       <div className="grid gap-8 lg:grid-cols-[1fr_26rem]">
         <section className="grid gap-3 sm:grid-cols-2 content-start">
           {pkgs.map((p) => (
@@ -29,14 +34,14 @@ export default async function Booking() {
           ))}
           {!pkgs.length && <p className="card p-8 text-muted">ยังไม่มีแพ็กเกจ (รัน npm run db:seed)</p>}
         </section>
-        <aside className="card h-fit p-6 lg:sticky lg:top-24">
+        <aside id="form" className="card h-fit p-6 lg:sticky lg:top-24">
           <h2 className="mb-4 text-lg font-bold">แบบฟอร์มจอง</h2>
           <Form action={createBooking} submit="ส่งคำขอจอง">
             <Field label="แพ็กเกจ"><select name="packageId" required className="input">{pkgs.map((p) => <option key={p.id} value={p.id}>{p.name} — {baht(p.price)}</option>)}</select></Field>
             <Field label="ชื่อผู้จอง"><input name="customerName" required defaultValue={me?.displayName} className="input" /></Field>
             <Field label="เบอร์โทร"><input name="customerPhone" required inputMode="tel" className="input" /></Field>
             <Field label="LINE ID (ถ้ามี)"><input name="customerLineId" className="input" /></Field>
-            <Field label="วันที่จัดงาน"><input name="eventDate" type="date" required min={today} className="input" /></Field>
+            <Field label="วันที่จัดงาน"><input name="eventDate" type="date" required min={today} defaultValue={preDate} className="input" /></Field>
             <Field label="รายละเอียดเพิ่มเติม"><textarea name="details" rows={3} className="input" /></Field>
           </Form>
         </aside>
