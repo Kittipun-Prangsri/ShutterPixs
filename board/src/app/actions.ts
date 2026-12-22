@@ -198,6 +198,19 @@ export async function lookupBooking(_: FormState, fd: FormData): Promise<FormSta
   return { ok: `${b.id}: ${STATUS_TH[b.status]} · ${pkg?.name ?? ''} · งานวันที่ ${b.eventDate} · ฿${b.totalPrice.toLocaleString('th-TH')}${queue}` };
 }
 
+/** A signed-in customer cancels their OWN booking while it is still pending/confirmed. Frees the date; admins are told. */
+export async function cancelMyBooking(id: string) {
+  const me = await currentUser(); if (!me) return;
+  const [b] = await db.update(bookings).set({ status: 'cancelled' })
+    .where(and(eq(bookings.id, id), eq(bookings.userId, me.id), inArray(bookings.status, ['pending', 'confirmed'])))
+    .returning({ eventDate: bookings.eventDate, name: bookings.customerName });
+  if (b) {
+    await notifyAdmins('booking-cancel', `ลูกค้ายกเลิกการจอง ${id} (วันที่ ${b.eventDate}) โดย ${b.name}`, `/booking/admin#${id}`).catch(() => {});
+    await pushAdmin(`❌ ลูกค้ายกเลิกการจอง ${id}\nวันที่: ${b.eventDate}\nลูกค้า: ${b.name}`);
+  }
+  revalidatePath('/booking/mine'); revalidatePath('/booking/admin'); revalidatePath('/booking/calendar');
+}
+
 export async function blockDate(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser(); if (me?.role !== 'admin') return { error: 'ไม่มีสิทธิ์' };
   const date = String(fd.get('date') ?? ''); const reason = String(fd.get('reason') ?? '').trim().slice(0, 100);

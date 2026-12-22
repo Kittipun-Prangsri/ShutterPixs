@@ -14,6 +14,7 @@ export async function Header() {
   const main = [{ href: '/', label: 'บอร์ด' }, { href: '/gallery', label: 'แกลเลอรี' }, { href: '/wedding', label: 'งานแต่ง' }, { href: '/pricing', label: 'เรทราคา' }, { href: '/booking', label: 'จองช่างภาพ' }];
   const more = [
     { href: '/booking/calendar', label: 'คิวว่าง' }, { href: '/organizers', label: 'ออแกไนซ์' }, { href: '/invitations', label: 'การ์ดเชิญออนไลน์' },
+    ...(me ? [{ href: '/booking/mine', label: 'การจองของฉัน' }] : []),
     ...(me?.role === 'admin' ? [{ href: '/admin', label: 'แอดมิน' }] : []),
   ];
   const links = [...main, ...more];
