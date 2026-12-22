@@ -34,7 +34,8 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
   const blocks = await db.select().from(bookingBlocks).where(gte(bookingBlocks.date, todayTH())).orderBy(asc(bookingBlocks.date));
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-extrabold">จัดการคิวจอง</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-extrabold">จัดการคิวจอง</h1>
+        <a href={`/booking/admin/export?year=${todayTH().slice(0, 4)}`} className="btn btn-ghost !py-2 text-sm">ดาวน์โหลด CSV ปี {todayTH().slice(0, 4)}</a></div>
       <section className="card p-5">
         <h2 className="mb-3 font-bold">ปิดรับวัน (วันหยุด / ติดงานอื่น)</h2>
         <Form action={blockDate} submit="ปิดรับวันนี้" className="flex flex-wrap items-end gap-3">
