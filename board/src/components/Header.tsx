@@ -19,6 +19,7 @@ export async function Header() {
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/gallery">แกลเลอรี</Link>
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking">จองช่างภาพ</Link>
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking/calendar">คิวว่าง</Link>
+          <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/organizers">ออแกไนซ์</Link>
           {isMod(me) && me?.role === 'admin' && <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking/admin">จัดการคิว</Link>}
         </nav>
         <form action="/search" className="ml-auto hidden flex-1 max-w-xs sm:block">

@@ -6,7 +6,8 @@ import { categories, images, packages } from '@/db/schema';
 import { threadRows } from '@/lib/queries';
 import { baht } from '@/lib/format';
 import { site } from '@/lib/site';
-import { imagePublic } from '@/lib/organizers';
+import { imagePublic, approvedCards } from '@/lib/organizers';
+import { OrgCard } from '@/components/OrgCard';
 import { ThreadCard } from '@/components/ThreadCard';
 import { Contact } from '@/components/Contact';
 
@@ -21,13 +22,14 @@ const WORK: Record<string, { label: string; emoji: string; grad: string }> = {
 };
 
 export default async function Home() {
-  const [cats, latest, [stats], [hero], starts] = await Promise.all([
+  const [cats, latest, [stats], [hero], starts, featuredOrgs] = await Promise.all([
     db.select({ id: categories.id, slug: categories.slug, name: categories.name, emoji: categories.emoji, color: categories.color, description: categories.description,
       count: sql<number>`(select count(*)::int from board.threads t where t.category_id = board.categories.id)` }).from(categories).orderBy(categories.position),
     threadRows({ limit: 20 }),
     db.execute<{ users: number; threads: number; posts: number }>(sql`select (select count(*)::int from board.users) users, (select count(*)::int from board.threads) threads, (select count(*)::int from board.posts where not deleted) posts`).then((r) => ('rows' in r ? r.rows : r) as { users: number; threads: number; posts: number }[]),
     db.select({ key: images.key }).from(images).where(imagePublic).orderBy(sql`(${images.category} = 'wedding') desc`, desc(images.createdAt)).limit(1),
     db.select({ type: packages.eventType, from: sql<number>`min(${packages.price})::int` }).from(packages).where(eq(packages.active, true)).groupBy(packages.eventType),
+    approvedCards({ featuredOnly: true, limit: 3 }),
   ]);
   const order = Object.keys(WORK);
   const work = starts.filter((w) => WORK[w.type]).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
@@ -66,6 +68,14 @@ export default async function Home() {
             ))}
           </div>
           <Contact className="mt-8" />
+        </section>
+      )}
+
+      {featuredOrgs.length > 0 && (
+        <section aria-labelledby="orgs">
+          <div className="mb-4 flex items-end gap-3"><h2 id="orgs" className="text-2xl font-extrabold text-brand">ออแกไนซ์แนะนำ</h2>
+            <Link href="/organizers" className="ml-auto text-sm text-brand underline">ดูทั้งหมด</Link></div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{featuredOrgs.map((o) => <OrgCard key={o.id} o={o} />)}</div>
         </section>
       )}
 

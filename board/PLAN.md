@@ -34,7 +34,8 @@ Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind v4 · Drizzle 
 
 ### ออแกไนซ์ (ลงรายชื่อฟรี, admin อนุมัติ)
 - [x] ขั้น 1: ตาราง `organizers` + สถานะ pending/approved/rejected, ฟอร์มโปรไฟล์ `/organizers/me`, คิวอนุมัติ `/organizers/admin`, รูปผูกโปรไฟล์ (ซ่อนจนอนุมัติ), แก้โปรไฟล์ = ส่งตรวจใหม่
-- [ ] ขั้น 2: หน้า `/organizers` + `/organizers/[slug]` สาธารณะ, เมนู, ส่วน "ออแกไนซ์แนะนำ" ใน /wedding, ปุ่มสอบถาม
+- [x] ขั้น 2: หน้า `/organizers` (กรองประเภทงาน/จังหวัด) + `/organizers/[slug]`, เมนู, ส่วน "ออแกไนซ์แนะนำ" บนหน้าแรก, ปุ่มสอบถาม (LINE/โทร/Facebook)
+- [ ] ย้ายส่วนแนะนำไป `/wedding` เมื่อสร้างหน้า wedding planner
 - [ ] ขั้น 3: แจ้งเตือนเจ้าของเมื่ออนุมัติ/ไม่อนุมัติ, ปุ่มแจ้งลบรูป, rate limit การสมัคร
 
 ### ระยะที่ 4 — ขยายระบบ

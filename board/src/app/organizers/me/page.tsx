@@ -42,6 +42,7 @@ export default async function MyOrganizer() {
             <Field label="ราคาเริ่มต้น (บาท)"><input name="priceMin" inputMode="numeric" defaultValue={o?.priceMin ?? ''} className="input" /></Field>
             <Field label="ราคาสูงสุด (บาท)"><input name="priceMax" inputMode="numeric" defaultValue={o?.priceMax ?? ''} className="input" /></Field>
           </div>
+          <p className="text-sm text-muted">ช่องทางติดต่อด้านล่างจะแสดงต่อสาธารณะบนหน้าโปรไฟล์ของคุณ</p>
           <Field label="LINE (ลิงก์ https://…)"><input name="lineUrl" defaultValue={o?.lineUrl} placeholder="https://line.me/ti/p/…" className="input" /></Field>
           <Field label="เบอร์โทร"><input name="phone" inputMode="tel" defaultValue={o?.phone} className="input" /></Field>
           <Field label="Facebook (ลิงก์ https://…)"><input name="facebookUrl" defaultValue={o?.facebookUrl} className="input" /></Field>
