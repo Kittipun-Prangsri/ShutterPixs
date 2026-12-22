@@ -13,8 +13,7 @@ import type { FormState } from './actions';
 
 const s = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
 
-export async function createInvitation(_: FormState, fd: FormData): Promise<FormState> {
-  const me = await currentUser(); if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+function parseFields(fd: FormData) {
   const groom = s(fd, 'groom', 60), bride = s(fd, 'bride', 60), venue = s(fd, 'venue', 160), eventDate = s(fd, 'eventDate', 10);
   if (!groom || !bride || !venue) return { error: 'กรอกชื่อเจ้าบ่าว เจ้าสาว และสถานที่' };
   if (!isValidDate(eventDate)) return { error: 'วันที่ไม่ถูกต้อง' };
@@ -22,12 +21,28 @@ export async function createInvitation(_: FormState, fd: FormData): Promise<Form
   const rawMap = s(fd, 'mapUrl', 500); const mapUrl = rawMap ? safeUrl(rawMap) : '';
   if (rawMap && !mapUrl) return { error: 'ลิงก์แผนที่ต้องขึ้นต้นด้วย http:// หรือ https://' };
   const theme = THEMES.some((t) => t[0] === fd.get('theme')) ? String(fd.get('theme')) : 'rose';
+  return { v: { groom, bride, venue, eventDate, eventTime, mapUrl, message: s(fd, 'message', 600), theme } };
+}
+
+export async function createInvitation(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser(); if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  const f = parseFields(fd); if (!f.v) return { error: f.error };
   if (!rateLimit(`inv:${me.id}`, 10, 60 * 60_000)) return { error: 'สร้างถี่เกินไป รอสักครู่' };
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(invitations).where(eq(invitations.ownerId, me.id));
   if (n >= MAX_INVITATIONS) return { error: `สร้างการ์ดได้สูงสุด ${MAX_INVITATIONS} ใบ ลบใบเก่าก่อน` };
-  const [row] = await db.insert(invitations).values({ ownerId: me.id, slug: randomBytes(8).toString('base64url'), groom, bride, eventDate, eventTime, venue, mapUrl, message: s(fd, 'message', 600), theme }).returning({ id: invitations.id });
+  const [row] = await db.insert(invitations).values({ ownerId: me.id, slug: randomBytes(8).toString('base64url'), ...f.v }).returning({ id: invitations.id });
   revalidatePath('/invitations');
   redirect(`/invitations/${row.id}`);
+}
+
+/** Edit keeps the same slug, so links already sent on LINE keep working. */
+export async function updateInvitation(id: number, _: FormState, fd: FormData): Promise<FormState> {
+  const inv = await owned(id); if (!inv) return { error: 'ไม่พบการ์ด' };
+  const f = parseFields(fd); if (!f.v) return { error: f.error };
+  if (!rateLimit(`invedit:${inv.ownerId}`, 30, 60 * 60_000)) return { error: 'แก้ไขถี่เกินไป รอสักครู่' };
+  await db.update(invitations).set(f.v).where(eq(invitations.id, id));
+  revalidatePath(`/i/${inv.slug}`); revalidatePath(`/invitations/${id}`);
+  redirect(`/invitations/${id}`);
 }
 
 async function owned(id: number) {
