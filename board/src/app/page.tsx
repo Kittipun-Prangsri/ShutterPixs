@@ -11,6 +11,7 @@ import { OrgCard } from '@/components/OrgCard';
 import { ThreadCard } from '@/components/ThreadCard';
 import { Contact } from '@/components/Contact';
 import { imgSrc } from '@/lib/imgsrc';
+import { HeroSlides } from '@/components/HeroSlides';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,12 +24,12 @@ const WORK: Record<string, { label: string; emoji: string; grad: string }> = {
 };
 
 export default async function Home() {
-  const [cats, latest, [stats], [hero], starts, featuredOrgs] = await Promise.all([
+  const [cats, latest, [stats], heroes, starts, featuredOrgs] = await Promise.all([
     db.select({ id: categories.id, slug: categories.slug, name: categories.name, emoji: categories.emoji, color: categories.color, description: categories.description,
       count: sql<number>`(select count(*)::int from board.threads t where t.category_id = board.categories.id)` }).from(categories).orderBy(categories.position),
     threadRows({ limit: 20 }),
     db.execute<{ users: number; threads: number; posts: number }>(sql`select (select count(*)::int from board.users) users, (select count(*)::int from board.threads) threads, (select count(*)::int from board.posts where not deleted) posts`).then((r) => ('rows' in r ? r.rows : r) as { users: number; threads: number; posts: number }[]),
-    db.select({ key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images).where(imagePublic).orderBy(sql`(${images.category} = 'wedding') desc`, desc(images.createdAt)).limit(1),
+    db.select({ key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images).where(imagePublic).orderBy(sql`(${images.category} = 'wedding') desc`, desc(images.createdAt)).limit(5),
     db.select({ type: packages.eventType, from: sql<number>`min(${packages.price})::int` }).from(packages).where(eq(packages.active, true)).groupBy(packages.eventType),
     approvedCards({ featuredOnly: true, limit: 3 }),
   ]);
@@ -38,13 +39,12 @@ export default async function Home() {
     <div className="space-y-12">
       <section className="card relative overflow-hidden !p-0">
         <div className="relative aspect-[4/3] sm:aspect-[16/7]">
-          {hero ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={imgSrc(hero, 'full')} referrerPolicy="no-referrer" alt="ผลงานเด่น" className="absolute inset-0 size-full object-cover" fetchPriority="high" />
+          {heroes.length ? (
+            <HeroSlides slides={heroes.map((h) => ({ src: imgSrc(h, 'full'), alt: 'ผลงานเด่น' }))} />
           ) : (
             <div className="absolute inset-0 grid place-items-center" style={{ background: 'linear-gradient(135deg,#1d4a52,#7a5a3a)' }}><Camera className="size-16 text-white/40" /></div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10">
             <div className="font-serif-brand text-3xl font-semibold sm:text-5xl">{site.name}</div>
             <p className="mt-2 text-xs uppercase tracking-[.3em] text-white/80">{site.tagline}</p>
