@@ -10,12 +10,11 @@ import { users, threads, posts, threadLikes, postLikes, packages, bookings, book
 import { DAILY_CAPACITY, ACTIVE } from '@/lib/availability';
 import { isValidDate, todayTH, addMonths, MAX_MONTHS_AHEAD } from '@/lib/dates';
 import { createSession, destroySession, currentUser, hashPassword, verifyPassword, isMod } from '@/lib/auth';
-import { rateLimit } from '@/lib/rate';
+import { rateLimit, clientIp } from '@/lib/rate';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
-// Behind Cloudflare Tunnel the app only listens on 127.0.0.1, so cf-connecting-ip (set by Cloudflare) can be trusted.
-async function ip() { const h = await headers(); return h.get('cf-connecting-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'; }
+const ip = clientIp;
 const first = (e: z.ZodError) => e.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง';
 
 // ───────── Auth ─────────

@@ -48,6 +48,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
         <Avatar name={u.displayName} username={u.username} />
         <div className="text-sm"><Link href={`/u/${u.username}`} className="font-semibold hover:text-brand">{u.displayName}</Link><div className="text-muted">{timeAgo(i.createdAt)} · {i.width}×{i.height}</div></div>
         {i.caption && <p className="basis-full text-sm sm:ml-4 sm:basis-auto">{i.caption}</p>}
+        <Link href={`/gallery/${id}/report`} className="text-xs text-muted underline hover:text-ink">แจ้งลบรูปนี้</Link>
         {me && (me.id === i.userId || isMod(me)) && <form action={deleteImage.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-red-500"><Trash2 className="size-4" />ลบรูป</button></form>}
       </div>
     </div>

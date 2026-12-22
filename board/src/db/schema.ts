@@ -131,3 +131,29 @@ export const organizers = board.table('organizers', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('organizers_slug_idx').on(t.slug), uniqueIndex('organizers_owner_idx').on(t.ownerId), index('organizers_status_idx').on(t.status)]);
+
+// ───────── In-app notifications ─────────
+export const notifications = board.table('notifications', {
+  id: serial('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  message: text('message').notNull(),
+  href: text('href').notNull().default('/'),
+  readAt: timestamp('read_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('notifications_user_idx').on(t.userId, t.readAt, t.createdAt)]);
+
+// ───────── Image takedown reports ─────────
+export const reportStatus = board.enum('report_status', ['open', 'removed', 'dismissed']);
+export const imageReports = board.table('image_reports', {
+  id: serial('id').primaryKey(),
+  imageId: integer('image_id').references(() => images.id, { onDelete: 'set null' }), // kept after the image is removed
+  imageThumbKey: text('image_thumb_key').notNull().default(''), // snapshot so admin can still see what was reported
+  reporterUserId: uuid('reporter_user_id').references(() => users.id, { onDelete: 'set null' }),
+  reason: text('reason').notNull(),
+  detail: text('detail').notNull().default(''),
+  contact: text('contact').notNull().default(''),
+  status: reportStatus('status').notNull().default('open'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+}, (t) => [index('reports_status_idx').on(t.status, t.createdAt)]);

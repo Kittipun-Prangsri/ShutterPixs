@@ -1,12 +1,14 @@
 import Link from 'next/link';
-import { Camera, MessageSquarePlus, Search } from 'lucide-react';
-import { currentUser, isMod } from '@/lib/auth';
+import { Bell, Camera, MessageSquarePlus, Search } from 'lucide-react';
+import { unreadCount } from '@/lib/notify';
+import { currentUser } from '@/lib/auth';
 import { logout } from '@/app/actions';
 import { Avatar } from './Avatar';
 import { ThemeToggle } from './ThemeToggle';
 
 export async function Header() {
   const me = await currentUser();
+  const unread = me ? await unreadCount(me.id) : 0;
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
@@ -20,7 +22,7 @@ export async function Header() {
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking">จองช่างภาพ</Link>
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking/calendar">คิวว่าง</Link>
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/organizers">ออแกไนซ์</Link>
-          {isMod(me) && me?.role === 'admin' && <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/booking/admin">จัดการคิว</Link>}
+          {me?.role === 'admin' && <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/admin">แอดมิน</Link>}
         </nav>
         <form action="/search" className="ml-auto hidden flex-1 max-w-xs sm:block">
           <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -30,6 +32,7 @@ export async function Header() {
           <ThemeToggle />
           {me ? (
             <>
+              <Link href="/notifications" aria-label={`การแจ้งเตือน${unread ? ` ${unread} รายการใหม่` : ''}`} className="btn btn-ghost relative !p-2.5"><Bell className="size-4" />{unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand2 px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>}</Link>
               <Link href="/new" className="btn btn-primary !py-2"><MessageSquarePlus className="size-4" /><span className="hidden sm:inline">ตั้งกระทู้</span></Link>
               <Link href={`/u/${me.username}`} aria-label="โปรไฟล์"><Avatar name={me.displayName} username={me.username} /></Link>
               <form action={logout}><button className="btn btn-ghost !py-2 text-sm">ออก</button></form>

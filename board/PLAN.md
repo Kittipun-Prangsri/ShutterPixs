@@ -27,7 +27,8 @@ Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind v4 · Drizzle 
 ### ระยะที่ 3 — ประสบการณ์ชุมชน
 - [x] อัปโหลดรูป + แกลเลอรี `/gallery` (sharp → WebP 2400px + thumbnail 640px, ลบ EXIF, หมุนตาม orientation, เก็บบนดิสก์ผ่าน `lib/storage.ts`)
 - [ ] ย้าย storage ไป S3/R2 (เขียน driver ใน `lib/storage.ts` ที่เดียว) และแนบรูปในกระทู้
-- [ ] แจ้งเตือน (in-app + LINE), @mention, ติดตามกระทู้/หมวด
+- [x] แจ้งเตือน in-app (ออแกไนซ์/รายงาน)
+- [ ] แจ้งเตือนผ่าน LINE/อีเมล, @mention, ติดตามกระทู้/หมวด
 - [ ] ระบบ reputation/badge, รายงานโพสต์ + คิวม็อดเดอเรเตอร์
 - [ ] Realtime (SSE) สำหรับตอบกลับใหม่, infinite scroll
 - [ ] ย้ายข้อมูลจองเดิมจาก Firestore เข้า `board.bookings`
@@ -36,7 +37,7 @@ Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind v4 · Drizzle 
 - [x] ขั้น 1: ตาราง `organizers` + สถานะ pending/approved/rejected, ฟอร์มโปรไฟล์ `/organizers/me`, คิวอนุมัติ `/organizers/admin`, รูปผูกโปรไฟล์ (ซ่อนจนอนุมัติ), แก้โปรไฟล์ = ส่งตรวจใหม่
 - [x] ขั้น 2: หน้า `/organizers` (กรองประเภทงาน/จังหวัด) + `/organizers/[slug]`, เมนู, ส่วน "ออแกไนซ์แนะนำ" บนหน้าแรก, ปุ่มสอบถาม (LINE/โทร/Facebook)
 - [ ] ย้ายส่วนแนะนำไป `/wedding` เมื่อสร้างหน้า wedding planner
-- [ ] ขั้น 3: แจ้งเตือนเจ้าของเมื่ออนุมัติ/ไม่อนุมัติ, ปุ่มแจ้งลบรูป, rate limit การสมัคร
+- [x] ขั้น 3: แจ้งเตือนในเว็บ (กระดิ่ง + `/notifications`), แจ้งลบรูป `/gallery/[id]/report` (ไม่ต้องสมัคร) + `/admin/reports`, หน้ารวม `/admin`, จำกัดการสร้างโปรไฟล์ 3/วัน/IP
 
 ### ระยะที่ 4 — ขยายระบบ
 - [ ] LINE Login + ผูกบอทเดิม (webhook ค้นรหัสจองจาก Postgres)

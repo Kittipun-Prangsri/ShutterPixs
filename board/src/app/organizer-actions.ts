@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { organizers } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
-import { rateLimit } from '@/lib/rate';
+import { rateLimit, clientIp } from '@/lib/rate';
+import { notify, notifyAdmins } from '@/lib/notify';
 import { ORG_EVENT_KEYS, myOrganizer } from '@/lib/organizers';
 import type { FormState } from './actions';
 
@@ -41,9 +42,11 @@ export async function saveOrganizer(_: FormState, fd: FormData): Promise<FormSta
     // Any edit sends the profile back to the review queue so approved content can't be swapped afterwards.
     await db.update(organizers).set({ ...values, status: 'pending', rejectReason: '', rightsConfirmedAt: new Date() }).where(eq(organizers.id, existing.id));
   } else {
+    if (!rateLimit(`orgnew:${await clientIp()}`, 3, 24 * 60 * 60_000)) return { error: 'สร้างโปรไฟล์ใหม่ได้จำกัดต่อวัน ลองใหม่ภายหลัง' };
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'organizer';
     await db.insert(organizers).values({ ...values, ownerId: me.id, slug: `${base}-${randomBytes(3).toString('hex')}`, rightsConfirmedAt: new Date() });
   }
+  await notifyAdmins('org-pending', `มีโปรไฟล์ออแกไนซ์รอตรวจสอบ: ${name}`, '/organizers/admin');
   revalidatePath('/organizers');
   return { ok: 'บันทึกแล้ว — รอผู้ดูแลตรวจสอบก่อนแสดงต่อสาธารณะ' };
 }
@@ -53,7 +56,9 @@ export async function reviewOrganizer(fd: FormData) {
   const id = Number(fd.get('id')); const decision = String(fd.get('decision'));
   if (!Number.isInteger(id) || !['approved', 'rejected', 'pending'].includes(decision)) return;
   const reason = clean(fd, 'reason', 300);
-  await db.update(organizers).set({ status: decision as 'approved' | 'rejected' | 'pending', rejectReason: decision === 'rejected' ? reason : '' }).where(eq(organizers.id, id));
+  const [org] = await db.update(organizers).set({ status: decision as 'approved' | 'rejected' | 'pending', rejectReason: decision === 'rejected' ? reason : '' }).where(eq(organizers.id, id)).returning();
+  if (org && decision === 'approved') await notify(org.ownerId, 'org-approved', `โปรไฟล์ "${org.name}" ได้รับอนุมัติแล้ว และแสดงต่อสาธารณะ`, `/organizers/${org.slug}`);
+  if (org && decision === 'rejected') await notify(org.ownerId, 'org-rejected', `โปรไฟล์ "${org.name}" ไม่ผ่านการอนุมัติ${reason ? `: ${reason}` : ''}`, '/organizers/me');
   revalidatePath('/organizers'); revalidatePath('/organizers/admin'); revalidatePath('/gallery');
 }
 
