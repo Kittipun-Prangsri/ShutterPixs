@@ -28,6 +28,7 @@ const registerSchema = z.object({
 import { safeNext } from '@/lib/next-path';
 import { resolveAlbum } from '@/lib/albums';
 import { notify, notifyAdmins } from '@/lib/notify';
+import { pushAdmin } from '@/lib/line';
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`reg:${await ip()}`, 5, 60 * 60_000)) return { error: 'สมัครบ่อยเกินไป ลองใหม่ภายหลัง' };
@@ -168,6 +169,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
     if (result === 'ok') {
       // Best effort: a notification failure must never undo a successful booking.
       await notifyAdmins('booking-new', `คำขอจองใหม่ ${pkg.name} วันที่ ${eventDate} โดย ${p.data.customerName}`, `/booking/admin#${id}`).catch(() => {});
+      await pushAdmin(`📸 คำขอจองใหม่ ${id}\nแพ็กเกจ: ${pkg.name} (฿${pkg.price.toLocaleString('th-TH')})\nวันที่: ${eventDate}\nลูกค้า: ${p.data.customerName} · ${p.data.customerPhone}${p.data.customerLineId ? ` · LINE ${p.data.customerLineId}` : ''}${p.data.details ? `\nรายละเอียด: ${p.data.details.slice(0, 300)}` : ''}`);
       redirect(`/booking/success?id=${id}`);
     }
   }
