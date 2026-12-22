@@ -11,7 +11,7 @@ import { CATEGORIES } from '@/lib/images';
 import { imgSrc } from '@/lib/imgsrc';
 import { timeAgo } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
-import { deleteImage } from '../../actions';
+import { deleteImage, toggleHeroPin } from '../../actions';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -51,6 +51,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
         {i.caption && <p className="basis-full text-sm sm:ml-4 sm:basis-auto">{i.caption}</p>}
         {i.albumUrl && <a href={i.albumUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-muted underline hover:text-ink">ดูอัลบั้มต้นฉบับใน Google Photos</a>}
         <Link href={`/gallery/${id}/report`} className="text-xs text-muted underline hover:text-ink">แจ้งลบรูปนี้</Link>
+        {me?.role === 'admin' && <form action={toggleHeroPin.bind(null, id)}><button className="btn btn-ghost !py-1.5 text-sm">{i.heroPinned ? '★ เลิกใช้เป็นรูปปก' : '☆ ตั้งเป็นรูปปกหน้าแรก'}</button></form>}
         {me && (me.id === i.userId || isMod(me)) && <form action={deleteImage.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-red-500"><Trash2 className="size-4" />ลบรูป</button></form>}
       </div>
     </div>

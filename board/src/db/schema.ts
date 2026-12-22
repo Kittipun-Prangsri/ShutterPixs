@@ -99,6 +99,7 @@ export const images = board.table('images', {
   organizerId: integer('organizer_id').references(() => organizers.id, { onDelete: 'set null' }), // set when uploaded to an organizer portfolio
   externalUrl: text('external_url'), // Google Photos base URL (hotlinked, no file stored; key/thumbKey are '' then)
   albumUrl: text('album_url'),       // the shared album it came from (fallback link)
+  heroPinned: boolean('hero_pinned').notNull().default(false), // admin-chosen homepage cover photo
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('images_external_uq').on(t.externalUrl), index('images_org_idx').on(t.organizerId), index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
 

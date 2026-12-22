@@ -1,0 +1,1 @@
+ALTER TABLE "board"."images" ADD COLUMN "hero_pinned" boolean DEFAULT false NOT NULL;

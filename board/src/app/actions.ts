@@ -287,3 +287,10 @@ export async function importAlbum(_: FormState, fd: FormData): Promise<FormState
   if (!ins.length) return { error: 'รูปในอัลบั้มนี้ถูกนำเข้าไว้แล้วทั้งหมด' };
   redirect('/gallery');
 }
+
+/** Admin only: pin/unpin a photo as a homepage cover slide (pinned photos come first, even if portrait). */
+export async function toggleHeroPin(id: number) {
+  const me = await currentUser(); if (me?.role !== 'admin' || !Number.isInteger(id)) return;
+  await db.update(images).set({ heroPinned: sql`not ${images.heroPinned}` }).where(eq(images.id, id));
+  revalidatePath('/'); revalidatePath(`/gallery/${id}`);
+}
