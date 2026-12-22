@@ -8,11 +8,11 @@ async function main() {
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(categories);
   if (n === 0) {
     await db.insert(categories).values([
-      { slug: 'showcase', name: 'โชว์ผลงาน', emoji: '🖼️', color: '#6d5efc', description: 'แบ่งปันภาพถ่ายและเบื้องหลัง', position: 1 },
-      { slug: 'gear', name: 'อุปกรณ์ & รีวิว', emoji: '📷', color: '#0ea5e9', description: 'กล้อง เลนส์ ไฟ และอุปกรณ์เสริม', position: 2 },
-      { slug: 'technique', name: 'เทคนิค & ถามตอบ', emoji: '💡', color: '#f59e0b', description: 'แสง องค์ประกอบ รีทัช', position: 3 },
-      { slug: 'jobs', name: 'หางาน & จ้างช่างภาพ', emoji: '🤝', color: '#10b981', description: 'ประกาศรับงานและหาช่างภาพ', position: 4 },
-      { slug: 'lounge', name: 'ชุมชนทั่วไป', emoji: '☕', color: '#ec4899', description: 'พูดคุยเรื่องทั่วไป', position: 5 },
+      { slug: 'showcase', name: 'โชว์ผลงาน', emoji: '🖼️', color: '#1d4a52', description: 'แบ่งปันภาพถ่ายและเบื้องหลัง', position: 1 },
+      { slug: 'gear', name: 'อุปกรณ์ & รีวิว', emoji: '📷', color: '#6b8f94', description: 'กล้อง เลนส์ ไฟ และอุปกรณ์เสริม', position: 2 },
+      { slug: 'technique', name: 'เทคนิค & ถามตอบ', emoji: '💡', color: '#b8944d', description: 'แสง องค์ประกอบ รีทัช', position: 3 },
+      { slug: 'jobs', name: 'หางาน & จ้างช่างภาพ', emoji: '🤝', color: '#5f7d4f', description: 'ประกาศรับงานและหาช่างภาพ', position: 4 },
+      { slug: 'lounge', name: 'ชุมชนทั่วไป', emoji: '☕', color: '#a9674f', description: 'พูดคุยเรื่องทั่วไป', position: 5 },
     ]);
     console.log('seeded categories');
   }

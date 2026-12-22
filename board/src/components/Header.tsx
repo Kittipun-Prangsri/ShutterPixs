@@ -10,9 +10,9 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-        <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-brand2 text-white"><Camera className="size-5" /></span>
-          ShutterPixs
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-full border border-brand/40 text-brand"><Camera className="size-[18px]" /></span>
+          <span className="font-serif-brand text-xl font-semibold text-brand">ShutterPixs</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 text-sm font-medium text-muted md:flex">
           <Link className="rounded-lg px-3 py-2 hover:bg-surface2 hover:text-ink" href="/">บอร์ด</Link>
