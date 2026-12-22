@@ -53,6 +53,16 @@ npm run start:tunnel
 4. Webhook ใช้ได้ทีละที่เดียว ถ้าบอทเก่า (`backend/`) ยังชี้อยู่ที่เดิมต้องสลับมาที่ลิงก์ใหม่
 5. ลูกค้าพิมพ์ "ราคา", "คิว", "แต่งงาน/บวช/ปริญญา", "ผลงาน" หรือส่งรหัสจอง `SP-…` ได้ บอทตอบจากข้อมูลจริงในระบบ
 
+## 2.4) สรุปประจำวันเข้า LINE และตรวจสุขภาพระบบ
+ทุกเช้าระบบส่งสรุปเข้า LINE เจ้าของ: งานพรุ่งนี้ (ชื่อ เบอร์โทร และเตือนถ้ายังไม่ยืนยัน) จำนวนงาน 7 วันข้างหน้า และรายการที่รอยืนยัน ถ้าไม่มีอะไรต้องแจ้งก็ไม่ส่ง และส่งซ้ำในวันเดียวกันไม่ได้
+1. ใส่ `CRON_SECRET=` ใน `.env.local` เป็นสตริงสุ่มยาว ๆ (`openssl rand -base64 24`) แล้ว build ใหม่ ต้องตั้ง LINE ครบด้วย
+2. ตั้ง Windows Task Scheduler ให้รันทุกวันตอนเช้า (PowerShell ในครั้งเดียว, เปลี่ยนเวลาและความลับเอง):
+```
+schtasks /Create /SC DAILY /ST 08:00 /TN "ShutterPixs Digest" /TR "curl.exe -s -X POST -H \"Authorization: Bearer ใส่CRON_SECRETที่นี่\" https://board.shutterpixsgallery.site/api/cron/digest"
+```
+ความลับจะอยู่ในรายการงานของ Task Scheduler ให้ใช้บัญชี Windows ที่ไม่แชร์กับคนอื่น ถ้าตั้งค่าไม่ครบ endpoint ตอบ 503 และไม่ส่งอะไร
+3. ตรวจว่าเว็บและ DB ยังทำงาน: `https://board.shutterpixsgallery.site/api/health` ตอบ `{"ok":true}` (200) เมื่อปกติ และ 503 เมื่อต่อ DB ไม่ได้ ใช้กับบริการเฝ้าดูเว็บฟรี เช่น UptimeRobot ได้
+
 ## 3) ชี้ Cloudflare Tunnel (ทำเองที่ Dashboard)
 Zero Trust → Networks → Tunnels → เลือก tunnel → Public Hostname →
 `board.shutterpixsgallery.site` แก้ Service จาก `http://localhost:3005` เป็น `http://localhost:3000`
