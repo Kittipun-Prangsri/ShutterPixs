@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { and, desc, eq, gt, lt, asc } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, asc, sql } from 'drizzle-orm';
+import { imagePublic } from '@/lib/organizers';
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { db } from '@/db';
 import { images, users } from '@/db/schema';
@@ -23,11 +24,15 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
   if (!Number.isInteger(id) || id < 1) notFound();
   const [row] = await db.select({ i: images, u: users }).from(images).innerJoin(users, eq(users.id, images.userId)).where(eq(images.id, id)).limit(1);
   if (!row) notFound();
+  const me0 = await currentUser();
+  // Organizer images stay hidden until the organizer is approved (owner and admin can still preview).
+  const [vis] = await db.select({ ok: sql<boolean>`(${imagePublic})` }).from(images).where(eq(images.id, id)).limit(1);
+  if (!vis?.ok && !(me0 && (me0.id === row.i.userId || me0.role === 'admin'))) notFound();
   const { i, u } = row;
   const me = await currentUser();
   const [[newer], [older]] = await Promise.all([
-    db.select({ id: images.id }).from(images).where(gt(images.id, id)).orderBy(asc(images.id)).limit(1),
-    db.select({ id: images.id }).from(images).where(lt(images.id, id)).orderBy(desc(images.id)).limit(1),
+    db.select({ id: images.id }).from(images).where(and(gt(images.id, id), imagePublic)).orderBy(asc(images.id)).limit(1),
+    db.select({ id: images.id }).from(images).where(and(lt(images.id, id), imagePublic)).orderBy(desc(images.id)).limit(1),
   ]);
   const catLabel = CATEGORIES.find((c) => c[0] === i.category)?.[1];
   return (

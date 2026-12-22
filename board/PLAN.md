@@ -32,6 +32,11 @@ Next.js 16 (App Router, Server Actions) · TypeScript · Tailwind v4 · Drizzle 
 - [ ] Realtime (SSE) สำหรับตอบกลับใหม่, infinite scroll
 - [ ] ย้ายข้อมูลจองเดิมจาก Firestore เข้า `board.bookings`
 
+### ออแกไนซ์ (ลงรายชื่อฟรี, admin อนุมัติ)
+- [x] ขั้น 1: ตาราง `organizers` + สถานะ pending/approved/rejected, ฟอร์มโปรไฟล์ `/organizers/me`, คิวอนุมัติ `/organizers/admin`, รูปผูกโปรไฟล์ (ซ่อนจนอนุมัติ), แก้โปรไฟล์ = ส่งตรวจใหม่
+- [ ] ขั้น 2: หน้า `/organizers` + `/organizers/[slug]` สาธารณะ, เมนู, ส่วน "ออแกไนซ์แนะนำ" ใน /wedding, ปุ่มสอบถาม
+- [ ] ขั้น 3: แจ้งเตือนเจ้าของเมื่ออนุมัติ/ไม่อนุมัติ, ปุ่มแจ้งลบรูป, rate limit การสมัคร
+
 ### ระยะที่ 4 — ขยายระบบ
 - [ ] LINE Login + ผูกบอทเดิม (webhook ค้นรหัสจองจาก Postgres)
 - [ ] ชำระมัดจำ (PromptPay QR), ปฏิทินคิวช่างภาพ

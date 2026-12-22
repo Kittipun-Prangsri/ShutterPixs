@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { imagePublic } from '@/lib/organizers';
 import { Upload } from 'lucide-react';
 import { db } from '@/db';
 import { images, users } from '@/db/schema';
@@ -14,7 +15,7 @@ export default async function Gallery({ searchParams }: { searchParams: Promise<
   const cat = CATEGORY_KEYS.includes(sp.cat ?? '') ? sp.cat! : undefined;
   const page = Math.max(1, Number(sp.page) || 1);
   const rows = await db.select({ i: images, name: users.displayName }).from(images).innerJoin(users, eq(users.id, images.userId))
-    .where(cat ? eq(images.category, cat) : undefined).orderBy(desc(images.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE);
+    .where(cat ? and(eq(images.category, cat), imagePublic) : imagePublic).orderBy(desc(images.createdAt)).limit(PAGE + 1).offset((page - 1) * PAGE);
   const q = (p: number) => `?${new URLSearchParams({ ...(cat ? { cat } : {}), page: String(p) })}`;
   return (
     <div className="space-y-6">

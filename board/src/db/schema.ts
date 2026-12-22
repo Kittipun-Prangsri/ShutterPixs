@@ -96,8 +96,9 @@ export const images = board.table('images', {
   width: integer('width').notNull(),
   height: integer('height').notNull(),
   bytes: integer('bytes').notNull(),
+  organizerId: integer('organizer_id').references(() => organizers.id, { onDelete: 'set null' }), // set when uploaded to an organizer portfolio
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
+}, (t) => [index('images_org_idx').on(t.organizerId), index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
 
 // Days the photographer is unavailable (holiday, other job…). Admin-managed.
 export const bookingBlocks = board.table('booking_blocks', {
@@ -105,3 +106,28 @@ export const bookingBlocks = board.table('booking_blocks', {
   reason: text('reason').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ───────── Organizers (wedding/event planners listing their work) ─────────
+export const organizerStatus = board.enum('organizer_status', ['pending', 'approved', 'rejected']);
+
+export const organizers = board.table('organizers', {
+  id: serial('id').primaryKey(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  bio: text('bio').notNull().default(''),
+  province: text('province').notNull().default(''),
+  eventTypes: text('event_types').array().notNull().default([]),
+  priceMin: integer('price_min'),
+  priceMax: integer('price_max'),
+  lineUrl: text('line_url').notNull().default(''),
+  phone: text('phone').notNull().default(''),
+  facebookUrl: text('facebook_url').notNull().default(''),
+  instagramUrl: text('instagram_url').notNull().default(''),
+  status: organizerStatus('status').notNull().default('pending'),
+  rejectReason: text('reject_reason').notNull().default(''),
+  featured: boolean('featured').notNull().default(false),
+  rightsConfirmedAt: timestamp('rights_confirmed_at', { withTimezone: true }).notNull(), // owner confirmed they may publish the photos (copyright / consent)
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('organizers_slug_idx').on(t.slug), uniqueIndex('organizers_owner_idx').on(t.ownerId), index('organizers_status_idx').on(t.status)]);

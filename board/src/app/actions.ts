@@ -213,6 +213,8 @@ export async function setBookingStatus(id: string, status: 'pending' | 'confirme
 import { images } from '@/db/schema';
 import { processAndStore, CATEGORY_KEYS, MAX_BYTES } from '@/lib/images';
 import { remove } from '@/lib/storage';
+import { organizers } from '@/db/schema';
+import { MAX_ORG_IMAGES } from '@/lib/organizers';
 
 export async function uploadImages(_: FormState, fd: FormData): Promise<FormState> {
   const me = await currentUser();
@@ -224,19 +226,29 @@ export async function uploadImages(_: FormState, fd: FormData): Promise<FormStat
   if (!files.length) return { error: 'เลือกรูปอย่างน้อย 1 รูป' };
   if (files.length > 12) return { error: 'อัปโหลดได้ครั้งละไม่เกิน 12 รูป' };
   if (!rateLimit(`upload:${me.id}`, 40, 10 * 60_000 )) return { error: 'อัปโหลดถี่เกินไป รอสักครู่' };
+  // Optional: upload into the caller's own organizer portfolio (never someone else's), capped per profile.
+  let organizerId: number | null = null;
+  const orgField = Number(fd.get('organizerId'));
+  if (orgField) {
+    const [o] = await db.select().from(organizers).where(and(eq(organizers.id, orgField), eq(organizers.ownerId, me.id))).limit(1);
+    if (!o) return { error: 'ไม่พบโปรไฟล์ออแกไนซ์ของคุณ' };
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(images).where(eq(images.organizerId, o.id));
+    if (n + files.length > MAX_ORG_IMAGES) return { error: `โปรไฟล์อัปโหลดรูปได้สูงสุด ${MAX_ORG_IMAGES} รูป (ตอนนี้มี ${n})` };
+    organizerId = o.id;
+  }
   let ok = 0; const failed: string[] = [];
   for (const f of files) {
     if (f.size > MAX_BYTES) { failed.push(`${f.name} (เกิน 15MB)`); continue; }
     try {
       const r = await processAndStore(Buffer.from(await f.arrayBuffer()));
-      await db.insert(images).values({ userId: me.id, category, caption, ...r });
+      await db.insert(images).values({ userId: me.id, category, caption, organizerId, ...r });
       ok++;
     } catch (e) { failed.push(`${f.name} (${e instanceof Error && e.message.startsWith('รองรับ') ? e.message : 'ไฟล์ไม่ถูกต้อง'})`); }
   }
   revalidatePath('/gallery');
   if (!ok) return { error: `อัปโหลดไม่สำเร็จ: ${failed.join(', ')}` };
   if (failed.length) return { ok: `สำเร็จ ${ok} รูป · ไม่สำเร็จ: ${failed.join(', ')}` };
-  redirect('/gallery');
+  redirect(organizerId ? '/organizers/me' : '/gallery');
 }
 
 export async function deleteImage(id: number) {
