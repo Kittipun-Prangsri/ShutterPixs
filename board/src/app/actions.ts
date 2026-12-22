@@ -232,6 +232,20 @@ export async function setBookingStatus(id: string, status: 'pending' | 'confirme
   revalidatePath('/booking/admin');
 }
 
+/** Admin records money received for a booking (deposit/full). Clamped to 0..totalPrice so the books can't go negative or over. */
+export async function setBookingPaid(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser(); if (me?.role !== 'admin') return { error: 'ไม่มีสิทธิ์' };
+  const id = String(fd.get('id') ?? '').slice(0, 30);
+  const raw = Number(String(fd.get('paid') ?? '').replace(/,/g, '').trim());
+  if (!id || !Number.isFinite(raw) || raw < 0) return { error: 'จำนวนเงินไม่ถูกต้อง' };
+  const [cur] = await db.select({ total: bookings.totalPrice }).from(bookings).where(eq(bookings.id, id)).limit(1);
+  if (!cur) return { error: 'ไม่พบรายการจอง' };
+  const paid = Math.min(Math.round(raw), cur.total);
+  await db.update(bookings).set({ paidAmount: paid }).where(eq(bookings.id, id));
+  revalidatePath('/booking/admin'); revalidatePath('/booking/mine'); revalidatePath('/admin');
+  return { ok: `บันทึกยอดชำระ ฿${paid.toLocaleString('th-TH')} แล้ว` };
+}
+
 // ───────── Gallery ─────────
 import { images } from '@/db/schema';
 import { processAndStore, CATEGORY_KEYS, MAX_BYTES } from '@/lib/images';

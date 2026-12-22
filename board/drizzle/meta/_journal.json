@@ -85,6 +85,13 @@
       "when": 1797920721246,
       "tag": "0011_rich_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797949255008,
+      "tag": "0012_petite_madripoor",
+      "breakpoints": true
     }
   ]
 }

@@ -80,6 +80,7 @@ export const bookings = board.table('bookings', {
   eventType: text('event_type').notNull(),
   eventDate: text('event_date').notNull(), // YYYY-MM-DD
   totalPrice: integer('total_price').notNull(),
+  paidAmount: integer('paid_amount').notNull().default(0), // deposit/payments received, set by admin
   status: bookingStatus('status').notNull().default('pending'),
   details: text('details').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

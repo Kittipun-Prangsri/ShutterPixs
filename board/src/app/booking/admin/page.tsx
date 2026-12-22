@@ -5,7 +5,7 @@ import { db } from '@/db';
 import { bookings, packages } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { baht } from '@/lib/format';
-import { setBookingStatus, blockDate, unblockDate } from '../../actions';
+import { setBookingStatus, setBookingPaid, blockDate, unblockDate } from '../../actions';
 import { bookingBlocks } from '@/db/schema';
 import { asc, gte } from 'drizzle-orm';
 import { todayTH } from '@/lib/dates';
@@ -57,7 +57,7 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="text-muted"><tr>{['รหัส', 'ลูกค้า', 'งาน', 'วันที่', 'ราคา', 'สถานะ'].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
+          <thead className="text-muted"><tr>{['รหัส', 'ลูกค้า', 'งาน', 'วันที่', 'ราคา / ชำระแล้ว', 'สถานะ'].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
           <tbody>
             {rows.map(({ b, pkg }) => (
               <tr key={b.id} id={b.id} className="scroll-mt-24 border-t border-line align-top target:bg-brand/10">
@@ -65,7 +65,12 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
                 <td className="p-3"><div className="font-semibold">{b.customerName}</div><div className="text-muted">{b.customerPhone}{b.customerLineId && ` · LINE ${b.customerLineId}`}</div></td>
                 <td className="p-3">{pkg}<div className="max-w-xs text-muted">{b.details}</div></td>
                 <td className="p-3 whitespace-nowrap">{b.eventDate}</td>
-                <td className="p-3">{baht(b.totalPrice)}</td>
+                <td className="p-3 whitespace-nowrap"><div>{baht(b.totalPrice)}</div>
+                  <div className={`text-xs ${b.paidAmount >= b.totalPrice ? 'text-emerald-600' : 'text-muted'}`}>{b.paidAmount >= b.totalPrice ? 'ชำระครบ' : `ชำระแล้ว ${baht(b.paidAmount)}`}</div>
+                  <Form action={setBookingPaid} submit="บันทึก" className="mt-1 flex items-center gap-1">
+                    <input type="hidden" name="id" value={b.id} />
+                    <input name="paid" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.paidAmount} aria-label="ยอดที่รับแล้ว" className="input !w-24 !py-1 text-xs" />
+                  </Form></td>
                 <td className="p-3"><div className="flex flex-wrap gap-1">{STATUSES.map((s) => (
                   <form key={s} action={setBookingStatus.bind(null, b.id, s)}><button className={`rounded-full px-2.5 py-1 text-xs font-semibold ${b.status === s ? 'bg-brand text-white' : 'bg-surface2 text-muted hover:text-ink'}`}>{STATUS_TH[s]}</button></form>
                 ))}</div></td>

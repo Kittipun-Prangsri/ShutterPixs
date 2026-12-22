@@ -20,7 +20,7 @@ export default async function Admin() {
   ]);
   const today = todayTH(), ym = today.slice(0, 7);
   const [[m], upcoming] = await Promise.all([
-    db.select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${bookings.totalPrice}), 0)::int` }).from(bookings)
+    db.select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${bookings.totalPrice}), 0)::int`, paid: sql<number>`coalesce(sum(${bookings.paidAmount}), 0)::int` }).from(bookings)
       .where(and(gte(bookings.eventDate, `${ym}-01`), lte(bookings.eventDate, `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`), inArray(bookings.status, ['confirmed', 'completed']))),
     db.select({ b: bookings, pkg: packages.name }).from(bookings).innerJoin(packages, eq(packages.id, bookings.packageId))
       .where(and(gte(bookings.eventDate, today), inArray(bookings.status, ['pending', 'confirmed']))).orderBy(asc(bookings.eventDate)).limit(5),
@@ -47,7 +47,7 @@ export default async function Admin() {
       <section className="card p-5">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <h2 className="font-bold">ภาพรวม {monthLabel(ym)}</h2>
-          <p className="text-sm text-muted">งานที่ยืนยันแล้ว/เสร็จสิ้น <b className="text-ink">{m.n}</b> งาน · มูลค่ารวม <b className="text-ink">{baht(m.sum)}</b></p>
+          <p className="text-sm text-muted">งานที่ยืนยันแล้ว/เสร็จสิ้น <b className="text-ink">{m.n}</b> งาน · มูลค่ารวม <b className="text-ink">{baht(m.sum)}</b> · รับแล้ว <b className="text-emerald-600">{baht(m.paid)}</b> · ค้างรับ <b className="text-ink">{baht(m.sum - m.paid)}</b></p>
         </div>
         <h3 className="mb-2 mt-4 text-sm font-semibold text-muted">งานที่กำลังจะถึง</h3>
         <ul className="divide-y divide-line text-sm">

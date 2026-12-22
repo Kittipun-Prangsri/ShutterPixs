@@ -1,0 +1,1 @@
+ALTER TABLE "board"."bookings" ADD COLUMN "paid_amount" integer DEFAULT 0 NOT NULL;

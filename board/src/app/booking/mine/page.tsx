@@ -36,6 +36,7 @@ export default async function MyBookings() {
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${cls}`}>{label}</span>
               </div>
               <p className="text-sm">งานวันที่ {b.eventDate} · ฿{b.totalPrice.toLocaleString('th-TH')}</p>
+              {b.status !== 'cancelled' && <p className="text-xs text-muted">{b.paidAmount >= b.totalPrice ? 'ชำระครบแล้ว' : b.paidAmount > 0 ? `ชำระแล้ว ฿${b.paidAmount.toLocaleString('th-TH')} · คงเหลือ ฿${(b.totalPrice - b.paidAmount).toLocaleString('th-TH')}` : 'ยังไม่ได้ชำระ · ติดต่อช่างภาพเพื่อชำระมัดจำ'}</p>}
               {canCancel && <CancelBooking id={b.id} />}
             </li>
           );
