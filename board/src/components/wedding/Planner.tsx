@@ -151,7 +151,7 @@ export function Planner({ userId }: { userId: string | null }) {
     const due = addDays(plan.date, -offset);
     const late = !done && today && due < today;
     const soon = !done && today && !late && daysBetween(today, due) <= 14;
-    return <span className={`whitespace-nowrap text-xs ${late ? 'font-semibold text-red-500' : soon ? 'font-semibold text-amber-600' : 'text-muted'}`}>{late ? 'เลยกำหนด · ' : soon ? 'ใกล้ถึง · ' : ''}{shortDate(due)}</span>;
+    return <span className={`whitespace-nowrap text-xs ${late ? 'font-semibold text-bad' : soon ? 'font-semibold text-warn' : 'text-muted'}`}>{late ? 'เลยกำหนด · ' : soon ? 'ใกล้ถึง · ' : ''}{shortDate(due)}</span>;
   };
 
   return (
@@ -207,7 +207,7 @@ export function Planner({ userId }: { userId: string | null }) {
                 <input id={`c-${c.id}`} type="checkbox" checked={c.done} onChange={(e) => upd((p) => ({ ...p, custom: p.custom.map((x) => (x.id === c.id ? { ...x, done: e.target.checked } : x)) }))} className="mt-1 size-4 accent-[var(--brand)]" />
                 <label htmlFor={`c-${c.id}`} className={`min-w-0 flex-1 ${c.done ? 'text-muted line-through' : ''}`}>{c.text}</label>
                 {c.due && <span className="whitespace-nowrap text-xs text-muted">{shortDate(c.due)}</span>}
-                <button type="button" aria-label={`ลบ ${c.text}`} className="no-print text-muted hover:text-red-500" onClick={() => upd((p) => ({ ...p, custom: p.custom.filter((x) => x.id !== c.id) }))}><Trash2 className="size-4" /></button>
+                <button type="button" aria-label={`ลบ ${c.text}`} className="no-print text-muted hover:text-bad" onClick={() => upd((p) => ({ ...p, custom: p.custom.filter((x) => x.id !== c.id) }))}><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>
@@ -247,8 +247,8 @@ export function Planner({ userId }: { userId: string | null }) {
           {total > 0 && (
             <div className="mt-5 space-y-2" aria-live="polite">
               <div className="h-2.5 overflow-hidden rounded-full bg-surface2"><div className={`h-full rounded-full ${actual > total ? 'bg-red-500' : 'bg-brand'}`} style={{ width: `${usedPct}%` }} /></div>
-              <p className="text-sm" data-testid="budget-remaining">{actual > total ? <span className="font-semibold text-red-500">เกินงบ {baht(actual - total)}</span> : <>เหลือจากงบ <b>{baht(total - actual)}</b> (ใช้ไปแล้ว {usedPct}%)</>}
-                {planned > total && <span className="ml-2 text-amber-600">· ประมาณการรวมเกินงบ {baht(planned - total)}</span>}</p>
+              <p className="text-sm" data-testid="budget-remaining">{actual > total ? <span className="font-semibold text-bad">เกินงบ {baht(actual - total)}</span> : <>เหลือจากงบ <b>{baht(total - actual)}</b> (ใช้ไปแล้ว {usedPct}%)</>}
+                {planned > total && <span className="ml-2 text-warn">· ประมาณการรวมเกินงบ {baht(planned - total)}</span>}</p>
             </div>
           )}
         </div>

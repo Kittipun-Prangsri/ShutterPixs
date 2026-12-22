@@ -30,7 +30,7 @@ export default async function Booking({ searchParams }: { searchParams: Promise<
               <div className="text-sm text-muted">{TYPE[p.eventType] ?? p.eventType}</div>
               <h2 className="mt-1 text-lg font-bold">{p.name}</h2>
               <div className="my-2 text-2xl font-extrabold text-brand">{baht(p.price)}</div>
-              <p className="flex gap-2 text-sm text-muted"><Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />{p.description}</p>
+              <p className="flex gap-2 text-sm text-muted"><Check className="mt-0.5 size-4 shrink-0 text-ok" />{p.description}</p>
             </div>
           ))}
           {!pkgs.length && <p className="card p-8 text-muted">ยังไม่มีแพ็กเกจ (รัน npm run db:seed)</p>}

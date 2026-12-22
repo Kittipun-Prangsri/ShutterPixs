@@ -53,13 +53,13 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
         {i.caption && <p className="basis-full text-sm sm:ml-4 sm:basis-auto">{i.caption}</p>}
         {i.albumUrl && <a href={i.albumUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-muted underline hover:text-ink">ดูอัลบั้มต้นฉบับใน Google Photos</a>}
         <Link href={`/gallery/${id}/report`} className="text-xs text-muted underline hover:text-ink">แจ้งลบรูปนี้</Link>
-        {i.status !== 'approved' && <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-600">{i.status === 'pending' ? 'รออนุมัติ (เห็นเฉพาะเจ้าของและแอดมิน)' : 'ถูกซ่อน'}</span>}
+        {i.status !== 'approved' && <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-warn">{i.status === 'pending' ? 'รออนุมัติ (เห็นเฉพาะเจ้าของและแอดมิน)' : 'ถูกซ่อน'}</span>}
         {me?.role === 'admin' && <div className="flex flex-wrap gap-2">
           {i.status !== 'approved' && <form action={reviewImage.bind(null, id, 'approved')}><button className="btn btn-primary !py-1.5 text-sm">อนุมัติ</button></form>}
-          {i.status !== 'hidden' && <form action={reviewImage.bind(null, id, 'hidden')}><button className="btn btn-ghost !py-1.5 text-sm text-red-500">ซ่อนรูป</button></form>}</div>}
+          {i.status !== 'hidden' && <form action={reviewImage.bind(null, id, 'hidden')}><button className="btn btn-ghost !py-1.5 text-sm text-bad">ซ่อนรูป</button></form>}</div>}
         {me?.role === 'admin' && <form action={toggleHeroPin.bind(null, id)}><button className="btn btn-ghost !py-1.5 text-sm">{i.heroPinned ? '★ เลิกใช้เป็นรูปปก' : '☆ ตั้งเป็นรูปปกหน้าแรก'}</button></form>}
         {me && album && (me.id === i.userId || me.role === 'admin') && <form action={setAlbumCover.bind(null, album.id, id)}><button className="btn btn-ghost !py-1.5 text-sm">ใช้เป็นปกอัลบั้ม</button></form>}
-        {me && (me.id === i.userId || isMod(me)) && <form action={deleteImage.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-red-500"><Trash2 className="size-4" />ลบรูป</button></form>}
+        {me && (me.id === i.userId || isMod(me)) && <form action={deleteImage.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-bad"><Trash2 className="size-4" />ลบรูป</button></form>}
       </div>
     </div>
   );

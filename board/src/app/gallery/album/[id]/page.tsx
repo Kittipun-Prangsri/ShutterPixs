@@ -53,8 +53,8 @@ export default async function AlbumPage({ params }: { params: Promise<{ id: stri
           {owner && <Link href={`/gallery/upload?album=${a.id}`} className="btn btn-primary !py-2 text-sm"><Plus className="size-4" />เพิ่มรูปในอัลบั้มนี้</Link>}
           {admin && (a.status !== 'approved' || pending > 0) && <form action={reviewAlbum.bind(null, a.id, 'approved')}><button className="btn btn-primary !py-2 text-sm">อนุมัติ{pending > 0 ? ` (${pending} รูป)` : ''}</button></form>}
           {admin && a.status === 'approved' && <form action={toggleAlbumFeatured.bind(null, a.id)}><button className="btn btn-ghost !py-2 text-sm">{a.featured ? '★ เอาออกจากผลงานคัดสรร' : '☆ เพิ่มในผลงานคัดสรร'}</button></form>}
-          {admin && a.status !== 'hidden' && <form action={reviewAlbum.bind(null, a.id, 'hidden')}><button className="btn btn-ghost !py-2 text-sm text-red-500">ซ่อนอัลบั้ม</button></form>}
-          <form action={deleteAlbum.bind(null, a.id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-red-500"><Trash2 className="size-4" />ลบอัลบั้ม</button></form>
+          {admin && a.status !== 'hidden' && <form action={reviewAlbum.bind(null, a.id, 'hidden')}><button className="btn btn-ghost !py-2 text-sm text-bad">ซ่อนอัลบั้ม</button></form>}
+          <form action={deleteAlbum.bind(null, a.id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-bad"><Trash2 className="size-4" />ลบอัลบั้ม</button></form>
         </div>
       )}
       {(owner || admin) && <AlbumEdit id={a.id} title={a.title} description={a.description} />}

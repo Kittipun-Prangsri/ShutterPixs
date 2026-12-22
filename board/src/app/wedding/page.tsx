@@ -52,7 +52,7 @@ export default async function Wedding() {
           <p className="text-muted">ทำให้ครบตั้งแต่ข้อมูล จังหวะเวลา ไปจนถึงการสั่งพิมพ์</p></div>
         <div className="grid gap-4 md:grid-cols-3">
           <div className="card p-5"><h3 className="mb-3 font-bold">1) ข้อมูลที่ควรมีในการ์ด</h3>
-            <ul className="space-y-2 text-sm">{CARD_MUST_HAVE.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />{t}</li>)}</ul></div>
+            <ul className="space-y-2 text-sm">{CARD_MUST_HAVE.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />{t}</li>)}</ul></div>
           <div className="card p-5"><h3 className="mb-3 font-bold">2) จังหวะเวลา</h3>
             <ul className="space-y-2 text-sm text-muted">
               <li><b className="text-ink">~4 เดือนก่อน</b> ออกแบบการ์ดและสรุปรายชื่อแขก</li>

@@ -44,13 +44,13 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
           <Field label="เหตุผล (ไม่บังคับ)"><input name="reason" maxLength={100} className="input" /></Field>
         </Form>
         {blocks.length > 0 && <ul className="mt-4 flex flex-wrap gap-2">{blocks.map((b) => (
-          <li key={b.date}><form action={unblockDate.bind(null, b.date)}><button title="กดเพื่อเปิดรับอีกครั้ง" className="rounded-full bg-surface2 px-3 py-1 text-sm hover:text-red-500">{b.date}{b.reason && ` · ${b.reason}`} ✕</button></form></li>
+          <li key={b.date}><form action={unblockDate.bind(null, b.date)}><button title="กดเพื่อเปิดรับอีกครั้ง" className="rounded-full bg-surface2 px-3 py-1 text-sm hover:text-bad">{b.date}{b.reason && ` · ${b.reason}`} ✕</button></form></li>
         ))}</ul>}
       </section>
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/booking/admin?s=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === k ? 'bg-brand text-white' : 'bg-surface2 text-muted hover:text-ink'}`}>
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === k ? 'bg-brand text-on-brand' : 'bg-surface2 text-muted hover:text-ink'}`}>
             {label}{k === 'pending' && counts.pending ? ` (${counts.pending})` : ''}</Link>
         ))}
         <form className="ml-auto flex gap-2"><input type="hidden" name="s" value={tab} />
@@ -68,13 +68,13 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
                 <td className="p-3">{pkg}<div className="max-w-xs text-muted">{b.details}</div></td>
                 <td className="p-3 whitespace-nowrap">{b.eventDate}</td>
                 <td className="p-3 whitespace-nowrap"><div>{baht(b.totalPrice)}</div>
-                  <div className={`text-xs ${b.paidAmount >= b.totalPrice ? 'text-emerald-600' : 'text-muted'}`}>{b.paidAmount >= b.totalPrice ? 'ชำระครบ' : `ชำระแล้ว ${baht(b.paidAmount)}`}</div>
+                  <div className={`text-xs ${b.paidAmount >= b.totalPrice ? 'text-ok' : 'text-muted'}`}>{b.paidAmount >= b.totalPrice ? 'ชำระครบ' : `ชำระแล้ว ${baht(b.paidAmount)}`}</div>
                   <Form action={setBookingPaid} submit="บันทึก" className="mt-1 flex items-center gap-1">
                     <input type="hidden" name="id" value={b.id} />
                     <input name="paid" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.paidAmount} aria-label="ยอดที่รับแล้ว" className="input !w-24 !py-1 text-xs" />
                   </Form></td>
                 <td className="p-3"><div className="flex flex-wrap gap-1">{STATUSES.map((s) => (
-                  <form key={s} action={setBookingStatus.bind(null, b.id, s)}><button className={`rounded-full px-2.5 py-1 text-xs font-semibold ${b.status === s ? 'bg-brand text-white' : 'bg-surface2 text-muted hover:text-ink'}`}>{STATUS_TH[s]}</button></form>
+                  <form key={s} action={setBookingStatus.bind(null, b.id, s)}><button className={`rounded-full px-2.5 py-1 text-xs font-semibold ${b.status === s ? 'bg-brand text-on-brand' : 'bg-surface2 text-muted hover:text-ink'}`}>{STATUS_TH[s]}</button></form>
                 ))}</div></td>
               </tr>
             ))}

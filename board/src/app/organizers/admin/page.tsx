@@ -33,7 +33,7 @@ export default async function OrganizerAdmin() {
             <input type="hidden" name="id" value={o.id} />
             <input name="reason" placeholder="เหตุผล (กรณีไม่อนุมัติ)" className="input !w-auto min-w-0 flex-1 !py-2" />
             <button name="decision" value="approved" className="btn btn-primary !py-2 text-sm">อนุมัติ</button>
-            <button name="decision" value="rejected" className="btn btn-ghost !py-2 text-sm text-red-500">ไม่อนุมัติ</button>
+            <button name="decision" value="rejected" className="btn btn-ghost !py-2 text-sm text-bad">ไม่อนุมัติ</button>
           </form>
           <form action={toggleFeatured.bind(null, o.id)}><button className="text-xs text-muted underline">{o.featured ? 'เลิกแนะนำ' : 'ตั้งเป็นแนะนำ'}</button></form>
         </article>

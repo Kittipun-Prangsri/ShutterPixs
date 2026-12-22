@@ -32,12 +32,12 @@ export default async function Pricing() {
           <div className={`grid gap-4 sm:grid-cols-2 ${g.pkgs.length >= 4 && g.id !== 'ordination' ? 'lg:grid-cols-4' : ''} ${g.pkgs.length === 5 ? 'xl:grid-cols-5' : ''}`}>
             {g.pkgs.map((p) => (
               <article key={p.name} className={`card relative flex flex-col p-5 ${p.featured ? 'ring-2 ring-brand' : ''}`}>
-                {p.badge && <span className="absolute -top-3 right-4 inline-flex items-center gap-1 rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-white"><Star className="size-3" />{p.badge}</span>}
+                {p.badge && <span className="absolute -top-3 right-4 inline-flex items-center gap-1 rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-on-brand"><Star className="size-3" />{p.badge}</span>}
                 <p className="text-xs font-bold uppercase tracking-wider text-brand-2">{p.tag ? `${g.id === 'ordination' ? 'No.' : 'Package'} ${p.tag}` : g.id === 'wedding-video' ? 'Video' : 'Photo Team'}</p>
                 <h3 className="mt-1 text-lg font-extrabold">{p.label}</h3>
                 <p className="mt-1 text-sm text-muted">{p.blurb}</p>
                 <p className="mt-3 flex items-start gap-1.5 text-sm"><Clock className="mt-0.5 size-4 shrink-0 text-brand" /><span>{p.time}{p.hours && <span className="block text-xs text-muted">{p.hours}</span>}</span></p>
-                {p.bullets && <ul className="mt-3 space-y-1.5 text-sm">{p.bullets.map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-500" /><span>{b}</span></li>)}</ul>}
+                {p.bullets && <ul className="mt-3 space-y-1.5 text-sm">{p.bullets.map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" /><span>{b}</span></li>)}</ul>}
                 <div className="mt-auto pt-4">
                   <div className="text-3xl font-extrabold text-brand">{baht(p.price)}</div>
                   <Link href={`/booking?pkg=${encodeURIComponent(p.name)}#form`} className="btn btn-primary mt-3 w-full justify-center !py-2 text-sm"><CalendarCheck className="size-4" />จองแพ็กเกจนี้</Link>
@@ -48,7 +48,7 @@ export default async function Pricing() {
           <div className="grid gap-4 lg:grid-cols-2">
             {g.includes && (
               <div className="card p-5"><h3 className="mb-3 font-bold">{g.includesTitle}</h3>
-                <ul className="space-y-1.5 text-sm">{g.includes.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-emerald-500" />{t}</li>)}</ul></div>
+                <ul className="space-y-1.5 text-sm">{g.includes.map((t) => <li key={t} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-ok" />{t}</li>)}</ul></div>
             )}
             {g.addons && (
               <div className="card p-5"><h3 className="mb-3 font-bold">บริการเสริม (Add-on)</h3>

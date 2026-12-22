@@ -30,7 +30,7 @@ export default async function Review() {
       <ul className="grid grid-cols-4 gap-2">{prev(r.a.id).map((p) => <li key={p.id}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imgSrc(p, 'thumb')} referrerPolicy="no-referrer" alt="" loading="lazy" className="aspect-[4/5] w-full rounded-lg object-cover" /></li>)}</ul>
       <div className="flex gap-2">
         <form action={reviewAlbum.bind(null, r.a.id, 'approved')}><button className="btn btn-primary !py-1.5 text-sm">อนุมัติ{r.a.status === 'approved' ? 'รูปใหม่' : 'อัลบั้ม'}</button></form>
-        {r.a.status !== 'hidden' && <form action={reviewAlbum.bind(null, r.a.id, 'hidden')}><button className="btn btn-ghost !py-1.5 text-sm text-red-500">ซ่อนอัลบั้ม</button></form>}
+        {r.a.status !== 'hidden' && <form action={reviewAlbum.bind(null, r.a.id, 'hidden')}><button className="btn btn-ghost !py-1.5 text-sm text-bad">ซ่อนอัลบั้ม</button></form>}
       </div>
     </li>
   );

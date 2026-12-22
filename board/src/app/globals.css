@@ -4,16 +4,20 @@
 
 :root {
   --bg: #f8f6f2; --surface: #ffffff; --surface-2: #f3efe8; --border: #e7e1d6;
-  --text: #2a2825; --muted: #7b7468; --brand: #1d4a52; --on-brand: #ffffff; --brand-2: #7a5a3a; --ring: rgba(29,74,82,.28);
+  --text: #2a2825; --muted: #6a6459; --brand: #1d4a52; --on-brand: #ffffff; --brand-2: #7a5a3a; --ring: rgba(29,74,82,.28);
+  /* status text colours, all >= 4.5:1 on surface / surface-2 / their own tinted pills */
+  --ok: #047857; --warn: #92400e; --bad: #b91c1c; --info: #0369a1;
 }
 .dark {
   --bg: #121110; --surface: #1b1917; --surface-2: #24211e; --border: #322e29;
   --text: #efeae3; --muted: #a39a8d; --brand: #6bb7bf; --on-brand: #0e1a1c; --brand-2: #c9a272; --ring: rgba(107,183,191,.35);
+  --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --info: #38bdf8;
 }
 @theme inline {
   --color-bg: var(--bg); --color-surface: var(--surface); --color-surface2: var(--surface-2);
   --color-line: var(--border); --color-ink: var(--text); --color-muted: var(--muted);
-  --color-brand: var(--brand); --color-brand2: var(--brand-2);
+  --color-brand: var(--brand); --color-brand2: var(--brand-2); --color-on-brand: var(--on-brand);
+  --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad); --color-info: var(--info);
   --font-sans: var(--font-thai), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-serif);
 }

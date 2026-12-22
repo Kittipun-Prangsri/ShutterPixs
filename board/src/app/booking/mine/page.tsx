@@ -11,8 +11,8 @@ export const metadata = { title: 'การจองของฉัน', robots:
 export const dynamic = 'force-dynamic';
 
 const STATUS = {
-  pending: ['รอยืนยัน', 'bg-amber-500/15 text-amber-600'], confirmed: ['ยืนยันแล้ว', 'bg-emerald-500/15 text-emerald-600'],
-  completed: ['เสร็จสิ้น', 'bg-sky-500/15 text-sky-600'], cancelled: ['ยกเลิก', 'bg-surface2 text-muted'],
+  pending: ['รอยืนยัน', 'bg-amber-500/15 text-warn'], confirmed: ['ยืนยันแล้ว', 'bg-emerald-500/15 text-ok'],
+  completed: ['เสร็จสิ้น', 'bg-sky-500/15 text-info'], cancelled: ['ยกเลิก', 'bg-surface2 text-muted'],
 } as const;
 
 export default async function MyBookings() {

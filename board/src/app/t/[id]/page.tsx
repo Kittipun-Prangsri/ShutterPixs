@@ -76,7 +76,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
                 <div className="mt-2 flex items-center gap-1 text-sm">
                   <form action={togglePostLike.bind(null, p.id, id)}><button className={`btn !px-2 !py-1 text-xs ${liked ? 'text-brand2' : 'text-muted'}`} aria-pressed={liked}><Heart className={`size-3.5 ${liked ? 'fill-current' : ''}`} />{likes}</button></form>
                   <Link href={`?reply=${p.id}#reply`} className="btn !px-2 !py-1 text-xs text-muted">ตอบ</Link>
-                  {me && (me.id === p.authorId || isMod(me)) && <form action={deletePost.bind(null, p.id, id)}><button aria-label="ลบ" className="btn !px-2 !py-1 text-xs text-muted hover:text-red-500"><Trash2 className="size-3.5" /></button></form>}
+                  {me && (me.id === p.authorId || isMod(me)) && <form action={deletePost.bind(null, p.id, id)}><button aria-label="ลบ" className="btn !px-2 !py-1 text-xs text-muted hover:text-bad"><Trash2 className="size-3.5" /></button></form>}
                 </div>
               )}
             </div>

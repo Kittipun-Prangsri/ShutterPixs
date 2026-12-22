@@ -10,7 +10,7 @@ import { saveOrganizer } from '../../organizer-actions';
 export const metadata = { title: 'โปรไฟล์ออแกไนซ์ของฉัน', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-const BADGE = { pending: ['รอตรวจสอบ', 'bg-amber-500/15 text-amber-600'], approved: ['แสดงต่อสาธารณะแล้ว', 'bg-emerald-500/15 text-emerald-600'], rejected: ['ไม่ผ่านการอนุมัติ', 'bg-red-500/15 text-red-500'] } as const;
+const BADGE = { pending: ['รอตรวจสอบ', 'bg-amber-500/15 text-warn'], approved: ['แสดงต่อสาธารณะแล้ว', 'bg-emerald-500/15 text-ok'], rejected: ['ไม่ผ่านการอนุมัติ', 'bg-red-500/15 text-bad'] } as const;
 
 export default async function MyOrganizer() {
   const me = await currentUser(); if (!me) redirect('/login');

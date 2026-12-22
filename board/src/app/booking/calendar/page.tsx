@@ -12,7 +12,7 @@ const STYLE: Record<Day['state'], string> = {
   available: 'border-emerald-500/40 bg-emerald-500/10 hover:border-emerald-500 hover:bg-emerald-500/20',
   full: 'border-red-500/30 bg-red-500/10 text-muted',
   blocked: 'border-line bg-surface2 text-muted',
-  past: 'border-transparent opacity-35',
+  past: 'border-transparent text-muted',
 };
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
@@ -42,12 +42,13 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                 <span className="mt-0.5 block text-[10px] leading-tight">
                   {d.state === 'available' ? (DAILY_CAPACITY > 1 ? `ว่าง ${d.left}` : 'ว่าง') : d.state === 'full' ? 'เต็ม' : d.state === 'blocked' ? 'ปิดรับ' : ''}
                 </span>
+                <span className="sr-only"> วันที่ {d.date}{d.state === 'available' ? ' จองวันนี้' : d.state === 'past' ? ' ผ่านไปแล้ว' : ''}</span>
               </>
             );
             const cls = `flex aspect-square flex-col items-center justify-center rounded-xl border transition ${STYLE[d.state]}`;
             return d.state === 'available'
-              ? <Link key={d.date} href={`/booking?date=${d.date}#form`} className={cls} aria-label={`${d.date} ว่าง จองวันนี้`}>{cell}</Link>
-              : <div key={d.date} className={cls} aria-label={`${d.date} ${d.state}`}>{cell}</div>;
+              ? <Link key={d.date} href={`/booking?date=${d.date}#form`} className={cls}>{cell}</Link>
+              : <div key={d.date} className={cls}>{cell}</div>;
           })}
         </div>
         <ul className="mt-5 flex flex-wrap gap-4 text-xs text-muted">

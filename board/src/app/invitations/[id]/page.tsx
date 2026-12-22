@@ -28,7 +28,7 @@ export default async function Manage({ params }: { params: Promise<{ id: string 
           <form action={toggleRsvp.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-1.5 text-sm">{inv.rsvpOpen ? 'ปิดรับตอบรับ' : 'เปิดรับตอบรับ'}</button></form></div>
         {rsvps.length ? <ul className="divide-y divide-line text-sm">{rsvps.map((r) => <li key={r.id} className="py-2"><b>{r.name}</b> — {r.attending ? `ไป ${r.guests} ท่าน` : 'ไม่สะดวก'}{r.note && <span className="text-muted"> · {r.note}</span>}</li>)}</ul> : <p className="text-sm text-muted">ยังไม่มีผู้ตอบรับ</p>}
       </section>
-      <div className="flex gap-4 text-sm"><Link href={`/invitations/${id}/edit`} className="font-semibold text-brand underline">แก้ไขการ์ด</Link><form action={deleteInvitation.bind(null, id)}><button className="text-red-500 underline">ลบการ์ดนี้</button></form></div>
+      <div className="flex gap-4 text-sm"><Link href={`/invitations/${id}/edit`} className="font-semibold text-brand underline">แก้ไขการ์ด</Link><form action={deleteInvitation.bind(null, id)}><button className="text-bad underline">ลบการ์ดนี้</button></form></div>
     </div>
   );
 }

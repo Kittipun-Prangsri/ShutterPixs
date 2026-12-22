@@ -8,8 +8,8 @@ export function Form({ action, children, submit, className }: {
   return (
     <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => run(fd)); }} className={className ?? 'space-y-4'}>
       {children}
-      {state?.error && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-500">{state.error}</p>}
-      {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">{state.ok}</p>}
+      {state?.error && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-bad">{state.error}</p>}
+      {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-ok">{state.ok}</p>}
       <button className="btn btn-primary" disabled={pending}>{pending ? 'กำลังส่ง…' : submit}</button>
     </form>
   );

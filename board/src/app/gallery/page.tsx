@@ -36,7 +36,7 @@ export default async function Gallery({ searchParams }: { searchParams: Promise<
     const p = new URLSearchParams(); const c = 'cat' in o ? o.cat : cat; if (c) p.set('cat', c); p.set('tab', o.tab ?? tab);
     if (o.page && o.page > 1) p.set('page', String(o.page)); return `/gallery?${p}`;
   };
-  const chip = (on: boolean) => `rounded-full px-3.5 py-1.5 font-semibold ${on ? 'bg-brand text-white' : 'bg-surface2 text-muted hover:text-ink'}`;
+  const chip = (on: boolean) => `rounded-full px-3.5 py-1.5 font-semibold ${on ? 'bg-brand text-on-brand' : 'bg-surface2 text-muted hover:text-ink'}`;
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center gap-3">

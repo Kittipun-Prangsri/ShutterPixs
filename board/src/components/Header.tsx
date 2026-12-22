@@ -39,7 +39,7 @@ export async function Header() {
           <ThemeToggle />
           {me ? (
             <>
-              <Link href="/notifications" aria-label={`การแจ้งเตือน${unread ? ` ${unread} รายการใหม่` : ''}`} className="btn btn-ghost relative !p-2.5"><Bell className="size-4" />{unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand2 px-1 text-[10px] font-bold text-white">{unread > 9 ? '9+' : unread}</span>}</Link>
+              <Link href="/notifications" aria-label={`การแจ้งเตือน${unread ? ` ${unread} รายการใหม่` : ''}`} className="btn btn-ghost relative !p-2.5"><Bell className="size-4" />{unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-brand2 px-1 text-[10px] font-bold text-on-brand">{unread > 9 ? '9+' : unread}</span>}</Link>
               <Link href="/new" className="btn btn-primary whitespace-nowrap !py-2"><MessageSquarePlus className="size-4" /><span className="hidden whitespace-nowrap sm:inline">ตั้งกระทู้</span></Link>
               <Link href={`/u/${me.username}`} aria-label="โปรไฟล์"><Avatar name={me.displayName} username={me.username} /></Link>
               <form action={logout} className="hidden sm:block"><button className="btn btn-ghost !py-2 text-sm">ออก</button></form>
