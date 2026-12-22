@@ -18,6 +18,41 @@ npm run start:tunnel          # http://127.0.0.1:3000
 ```
 รันค้างไว้ถาวรด้วย pm2: `npx pm2 start npm --name board -- run start:tunnel && npx pm2 save`
 
+## 2.1) อัปเดตเวอร์ชันใหม่ (ทำทุกครั้งที่มีฟีเจอร์ใหม่)
+PowerShell บน Windows ไม่รองรับ `&&` ให้รันทีละบรรทัดในโฟลเดอร์ `board`:
+```
+git pull
+npm install
+npm run db:migrate
+npm run db:seed
+npm run build
+npm run start:tunnel
+```
+- **สำรอง DB ก่อน `db:migrate` ทุกครั้ง** (บาง migration ย้ายข้อมูล เช่น 0011 ย้ายรูปเดิมเข้าอัลบั้ม)
+- `db:migrate` ทำซ้ำได้ปลอดภัย รันเฉพาะ migration ที่ยังไม่เคยรัน
+- `db:seed` ซิงก์เรทราคา 15 แพ็กเกจเข้า DB (ทำซ้ำได้ ไม่ซ้ำรายการ)
+- ถ้าเปิดหน้าไหนแล้วขึ้น 404 หลังอัปเดต แปลว่ายังรัน build เก่าอยู่ ต้อง `npm run build` แล้วเริ่มเซิร์ฟเวอร์ใหม่
+- ถ้าใช้ pm2: `npx pm2 restart board` หลัง build
+
+## 2.2) ค่าใน `.env.local`
+| ตัวแปร | ใช้ทำอะไร |
+|---|---|
+| `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` (หรือ `DATABASE_URL`) | เชื่อม Postgres |
+| `AUTH_SECRET` | คีย์เซ็นเซสชัน (`openssl rand -base64 32`) ห้ามเปลี่ยนหลังเปิดใช้ ไม่งั้นทุกคนถูกล็อกเอาต์ |
+| `NEXT_PUBLIC_SITE_URL` | `https://board.shutterpixsgallery.site` ใช้ใน sitemap, ตัวอย่างแชร์, ลิงก์ในบอท LINE |
+| `NEXT_PUBLIC_PHONE` `..._LINE_URL` `..._FACEBOOK_URL` `..._INSTAGRAM_URL` `..._TIKTOK_URL` | ช่องทางติดต่อ ถ้าเว้นว่างจะซ่อน |
+| `BOOKING_DAILY_CAPACITY` | จำนวนงานต่อวัน (ค่าเริ่มต้น 1) |
+| `LINE_CHANNEL_ACCESS_TOKEN` `LINE_CHANNEL_SECRET` `LINE_ADMIN_USER_ID` | บอท LINE และแจ้งเตือนเจ้าของ ถ้าเว้นว่างบอทจะปิด |
+
+ตัวแปรที่ขึ้นต้น `NEXT_PUBLIC_` ถูกฝังตอน build ต้อง `npm run build` ใหม่ทุกครั้งที่แก้ **ห้ามใส่ความลับใน `.env.example` และห้าม commit `.env.local`**
+
+## 2.3) บอท LINE
+1. LINE Developers Console → Messaging API → ใส่ **Webhook URL** `https://board.shutterpixsgallery.site/api/line/webhook` แล้วกด Verify และเปิด Use webhook
+2. คัดลอก Channel secret และ Channel access token (long-lived) ใส่ `.env.local` แล้ว build ใหม่
+3. `LINE_ADMIN_USER_ID` คือ userId ของเจ้าของ (ขึ้นต้น `U`) ไว้รับแจ้งเตือนเมื่อมีจองใหม่หรือลูกค้ายกเลิก
+4. Webhook ใช้ได้ทีละที่เดียว ถ้าบอทเก่า (`backend/`) ยังชี้อยู่ที่เดิมต้องสลับมาที่ลิงก์ใหม่
+5. ลูกค้าพิมพ์ "ราคา", "คิว", "แต่งงาน/บวช/ปริญญา", "ผลงาน" หรือส่งรหัสจอง `SP-…` ได้ บอทตอบจากข้อมูลจริงในระบบ
+
 ## 3) ชี้ Cloudflare Tunnel (ทำเองที่ Dashboard)
 Zero Trust → Networks → Tunnels → เลือก tunnel → Public Hostname →
 `board.shutterpixsgallery.site` แก้ Service จาก `http://localhost:3005` เป็น `http://localhost:3000`
@@ -27,4 +62,6 @@ Zero Trust → Networks → Tunnels → เลือก tunnel → Public Hostna
 ## 4) หลังเปิด
 - สมัครบัญชีของคุณเป็นคนแรกทันที → ได้เป็น admin อัตโนมัติ
 - ตั้ง NEXT_PUBLIC_*_URL / NEXT_PUBLIC_PHONE ใน .env.local เพื่อแสดงช่องทางติดต่อ (แล้ว build ใหม่)
-- สำรองโฟลเดอร์ `.data/uploads` (รูปในแกลเลอรี) เป็นประจำ
+- สำรองโฟลเดอร์ `.data/uploads` (รูปในแกลเลอรี) และฐานข้อมูลเป็นประจำ
+- ส่ง `https://board.shutterpixsgallery.site/sitemap.xml` ใน Google Search Console เอง
+- ดาวน์โหลดรายการจองเป็น CSV ได้ที่หน้า `/booking/admin` (ไว้ทำบัญชี)
