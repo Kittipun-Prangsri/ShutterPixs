@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Bell, Camera, MessageSquarePlus, Search } from 'lucide-react';
+import { Bell, MessageSquarePlus, Search } from 'lucide-react';
 import { unreadCount } from '@/lib/notify';
 import { currentUser } from '@/lib/auth';
 import { logout } from '@/app/actions';
@@ -22,7 +22,8 @@ export async function Header() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <MobileNav links={links} logout={me ? logout : undefined} />
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-full border border-brand/40 text-brand"><Camera className="size-[18px]" /></span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-mark.png" alt="" width={28} height={40} className="logo-ink h-10 w-auto" />
           <span className="font-serif-brand hidden text-xl font-semibold text-brand min-[440px]:inline">ShutterPixs</span>
         </Link>
         <nav className="ml-4 hidden items-center gap-1 text-sm font-medium text-muted xl:flex">

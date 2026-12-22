@@ -6,6 +6,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const next = safeNext((await searchParams).next);
   return (
     <div className="card mx-auto max-w-md p-8">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/logo-mark.png" alt="" width={28} height={40} className="logo-ink mx-auto mb-4 h-14 w-auto" />
       <h1 className="mb-6 text-2xl font-extrabold">เข้าสู่ระบบ</h1>
       <Form action={login} submit="เข้าสู่ระบบ">
         {next !== '/' && <input type="hidden" name="next" value={next} />}

@@ -48,8 +48,9 @@ export default async function Home() {
           )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10">
-            <div className="font-serif-brand text-3xl font-semibold sm:text-5xl">{site.name}</div>
-            <p className="mt-2 text-xs uppercase tracking-[.3em] text-white/80">{site.tagline}</p>
+            <h1 className="sr-only">{site.name} — {site.tagline}</h1>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-full-white.png" alt={site.name} width={864} height={840} className="h-36 w-auto drop-shadow-[0_2px_12px_rgba(0,0,0,.35)] sm:h-52" />
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href="/booking" className="btn bg-white !text-[#1d4a52] hover:brightness-95">จองช่างภาพ <ArrowRight className="size-4" /></Link>
               <Link href="/gallery" className="btn border border-white/50 text-white hover:bg-white/10">ดูแกลเลอรี</Link>

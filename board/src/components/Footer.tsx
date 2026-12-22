@@ -8,7 +8,8 @@ export function Footer() {
         <Contact />
         {site.phone && <p className="text-sm text-muted">โทร <a className="hover:text-brand" href={`tel:${site.phone.replace(/[^0-9+]/g, '')}`}>{site.phone}</a></p>}
         <div>
-          <div className="font-serif-brand text-2xl font-semibold text-muted">{site.name}</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-full.png" alt={site.name} width={864} height={840} loading="lazy" className="logo-ink mx-auto h-28 w-auto opacity-80" />
           <div className="mt-1 text-[10px] uppercase tracking-[.3em] text-muted/80">{site.tagline}</div>
         </div>
       </div>

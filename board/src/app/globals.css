@@ -49,3 +49,6 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-thai),
   body { background: #fff !important; color: #000 !important; }
   .card { box-shadow: none !important; break-inside: avoid; }
 }
+
+/* Black logo artwork → white on dark theme */
+.dark .logo-ink { filter: invert(1); }
