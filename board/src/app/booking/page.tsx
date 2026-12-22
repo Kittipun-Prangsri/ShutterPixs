@@ -13,15 +13,16 @@ export const metadata: Metadata = { title: 'จองช่างภาพ' };
 export const dynamic = 'force-dynamic';
 const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 อื่น ๆ' };
 
-export default async function Booking({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const pre = (await searchParams).date;
+export default async function Booking({ searchParams }: { searchParams: Promise<{ date?: string; pkg?: string }> }) {
+  const sp = await searchParams; const pre = sp.date;
   const [pkgs, me] = await Promise.all([db.select().from(packages).where(eq(packages.active, true)).orderBy(asc(packages.eventType), asc(packages.price)), currentUser()]);
   const today = todayTH();
+  const prePkg = pkgs.find((p) => p.name === sp.pkg)?.id;
   const preDate = pre && isValidDate(pre) && pre >= today ? pre : undefined;
   return (
     <div className="space-y-8">
       <header><h1 className="text-3xl font-extrabold">จองช่างภาพ</h1><p className="text-muted">เลือกแพ็กเกจและวันงาน เราจะติดต่อกลับเพื่อยืนยันคิว</p>
-        <div className="mt-3 flex flex-wrap gap-2"><Link href="/booking/calendar" className="btn btn-ghost !py-2 text-sm">📅 ดูปฏิทินคิวว่าง</Link><Link href="/booking/status" className="btn btn-ghost !py-2 text-sm">🔎 เช็คสถานะการจอง</Link></div></header>
+        <div className="mt-3 flex flex-wrap gap-2"><Link href="/pricing" className="btn btn-ghost !py-2 text-sm">💰 เรทราคาและรายละเอียดแพ็กเกจ</Link><Link href="/booking/calendar" className="btn btn-ghost !py-2 text-sm">📅 ดูปฏิทินคิวว่าง</Link><Link href="/booking/status" className="btn btn-ghost !py-2 text-sm">🔎 เช็คสถานะการจอง</Link></div></header>
       <div className="grid gap-8 lg:grid-cols-[1fr_26rem]">
         <section className="grid gap-3 sm:grid-cols-2 content-start">
           {pkgs.map((p) => (
@@ -37,7 +38,7 @@ export default async function Booking({ searchParams }: { searchParams: Promise<
         <aside id="form" className="card h-fit p-6 lg:sticky lg:top-24">
           <h2 className="mb-4 text-lg font-bold">แบบฟอร์มจอง</h2>
           <Form action={createBooking} submit="ส่งคำขอจอง">
-            <Field label="แพ็กเกจ"><select name="packageId" required className="input">{pkgs.map((p) => <option key={p.id} value={p.id}>{p.name} — {baht(p.price)}</option>)}</select></Field>
+            <Field label="แพ็กเกจ"><select name="packageId" required defaultValue={prePkg} className="input">{Object.entries(TYPE).map(([t, label]) => { const list = pkgs.filter((p) => p.eventType === t); return list.length ? <optgroup key={t} label={label}>{list.map((p) => <option key={p.id} value={p.id}>{p.name} — {baht(p.price)}</option>)}</optgroup> : null; })}</select></Field>
             <Field label="ชื่อผู้จอง"><input name="customerName" required defaultValue={me?.displayName} className="input" /></Field>
             <Field label="เบอร์โทร"><input name="customerPhone" required inputMode="tel" className="input" /></Field>
             <Field label="LINE ID (ถ้ามี)"><input name="customerLineId" className="input" /></Field>

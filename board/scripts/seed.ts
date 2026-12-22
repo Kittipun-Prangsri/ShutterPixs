@@ -1,7 +1,8 @@
 try { process.loadEnvFile('.env.local'); } catch {}
-import { sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../src/db';
 import { categories, packages } from '../src/db/schema';
+import { ALL_PACKAGES, LEGACY_PACKAGE_NAMES } from '../src/lib/pricing';
 
 async function main() {
   const { db } = getDb();
@@ -16,17 +17,14 @@ async function main() {
     ]);
     console.log('seeded categories');
   }
-  const [{ p }] = await db.select({ p: sql<number>`count(*)::int` }).from(packages);
-  if (p === 0) {
-    await db.insert(packages).values([
-      { name: 'Wedding Standard', eventType: 'wedding', price: 15000, description: 'ช่างภาพ 2 คน ครึ่งวัน พร้อมรีทัชไฟล์ภาพทั้งหมด' },
-      { name: 'Wedding Premium', eventType: 'wedding', price: 29900, description: 'ทีมงาน 3 คน เต็มวัน อัลบั้มพรีเมียม ส่งงานด่วน' },
-      { name: 'Ordination Half Day', eventType: 'ordination', price: 4900, description: 'ช่างภาพ 1 คน ครอบคลุมพิธีสำคัญ' },
-      { name: 'Graduation Half Day', eventType: 'graduation', price: 3500, description: 'ถ่ายเดี่ยวและกลุ่มเพื่อน ส่งภาพภายใน 7 วัน' },
-      { name: 'Portrait / Event', eventType: 'other', price: 4900, description: 'ภาพโปรไฟล์ อีเวนต์ สินค้า และแฟชั่น' },
-    ]);
-    console.log('seeded packages');
+  // Rate card → bookable packages (idempotent: update by name, insert if missing, retire the old demo packages).
+  let added = 0, updated = 0;
+  for (const pkg of ALL_PACKAGES) {
+    const hit = await db.update(packages).set({ eventType: pkg.eventType, price: pkg.price, description: pkg.description, active: true }).where(eq(packages.name, pkg.name)).returning({ id: packages.id });
+    if (hit.length) updated++; else { await db.insert(packages).values(pkg); added++; }
   }
+  await db.update(packages).set({ active: false }).where(inArray(packages.name, LEGACY_PACKAGE_NAMES));
+  console.log(`packages synced: ${added} added, ${updated} updated`);
   process.exit(0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

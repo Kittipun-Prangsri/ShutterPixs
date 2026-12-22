@@ -76,12 +76,7 @@ export default async function Wedding() {
       <section aria-labelledby="photo" className="space-y-4">
         <h2 id="photo" className="text-2xl font-extrabold text-brand">จองช่างภาพงานแต่ง</h2>
         {pkgs.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {pkgs.map((p) => (
-              <div key={p.id} className="card p-5"><h3 className="font-bold">{p.name}</h3><div className="my-1 text-2xl font-extrabold text-brand">{baht(p.price)}</div>
-                <p className="text-sm text-muted">{p.description}</p></div>
-            ))}
-          </div>
+          <p className="card p-5 text-sm">แพ็กเกจถ่ายภาพงานแต่งเริ่มต้น <b className="text-2xl text-brand">{baht(pkgs[0].price)}</b> — มีทั้งช่างภาพ 1 คน ทีม 2 คน และวิดีโอ เลือกตามช่วงเวลาของพิธี <Link href="/pricing#wedding-1" className="font-semibold text-brand underline">ดูเรทราคาและรายละเอียดทั้งหมด →</Link></p>
         )}
         <div className="flex flex-wrap gap-3">
           <Link href="/booking/calendar" className="btn btn-primary"><CalendarCheck className="size-4" />ดูคิวว่างและจอง</Link>

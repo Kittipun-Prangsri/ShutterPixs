@@ -11,7 +11,7 @@ import { MoreMenu } from './MoreMenu';
 export async function Header() {
   const me = await currentUser();
   const unread = me ? await unreadCount(me.id) : 0;
-  const main = [{ href: '/', label: 'บอร์ด' }, { href: '/gallery', label: 'แกลเลอรี' }, { href: '/wedding', label: 'งานแต่ง' }, { href: '/booking', label: 'จองช่างภาพ' }];
+  const main = [{ href: '/', label: 'บอร์ด' }, { href: '/gallery', label: 'แกลเลอรี' }, { href: '/wedding', label: 'งานแต่ง' }, { href: '/pricing', label: 'เรทราคา' }, { href: '/booking', label: 'จองช่างภาพ' }];
   const more = [
     { href: '/booking/calendar', label: 'คิวว่าง' }, { href: '/organizers', label: 'ออแกไนซ์' }, { href: '/invitations', label: 'การ์ดเชิญออนไลน์' },
     ...(me?.role === 'admin' ? [{ href: '/admin', label: 'แอดมิน' }] : []),
