@@ -1,10 +1,15 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CalendarHeart, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
-import { BUDGET_CATS, CHECKLIST, EMPTY_PLAN, addDays, daysBetween, parsePlan, shortDate, thaiDate, type Plan } from '@/lib/wedding';
+import { CalendarHeart, Cloud, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
+import { loadWeddingPlan, saveWeddingPlan } from '@/app/wedding-actions';
+import { BUDGET_CATS, CHECKLIST, EMPTY_PLAN, addDays, daysBetween, isEmptyPlan, mergePlans, parsePlan, planKey, shortDate, thaiDate, type Plan } from '@/lib/wedding';
 
 const KEY = 'shutterpixs-wedding-plan-v1';
+const OWNER = KEY + '-owner'; // which account the local copy belongs to (prevents leaking a plan across accounts on a shared browser)
+const DIRTY = KEY + '-dirty'; // local edits not yet confirmed saved on the server
+type Status = 'anon' | 'loading' | 'synced' | 'saving' | 'error' | 'choose';
+type Choice = { server: Plan; local: Plan; version: number; conflict: boolean };
 const todayLocal = () => new Date().toLocaleDateString('en-CA');
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 10);
 const baht = (n: number) => `฿${n.toLocaleString('th-TH')}`;
@@ -14,14 +19,92 @@ const groupOf = (offset: number) =>
   offset >= 270 ? '9–12 เดือนก่อนงาน' : offset >= 150 ? '5–8 เดือนก่อนงาน' : offset >= 60 ? '2–4 เดือนก่อนงาน' : offset >= 14 ? '2–8 สัปดาห์ก่อนงาน' : 'สัปดาห์สุดท้าย';
 const relText = (o: number) => (o === 0 ? 'วันงาน' : o >= 30 ? `ก่อนงาน ~${Math.round(o / 30)} เดือน` : o >= 7 ? `ก่อนงาน ~${Math.round(o / 7)} สัปดาห์` : `ก่อนงาน ${o} วัน`);
 
-export function Planner() {
+export function Planner({ userId }: { userId: string | null }) {
   const [plan, setPlan] = useState<Plan>(EMPTY_PLAN);
   const [loaded, setLoaded] = useState(false);
   const [today, setToday] = useState('');
   const [newText, setNewText] = useState(''); const [newDue, setNewDue] = useState('');
+  const [status, setStatus] = useState<Status>(userId ? 'loading' : 'anon');
+  const [choice, setChoice] = useState<Choice | null>(null);
 
-  useEffect(() => { setPlan(parsePlan(localStorage.getItem(KEY))); setToday(todayLocal()); setLoaded(true); }, []);
-  useEffect(() => { if (loaded) localStorage.setItem(KEY, JSON.stringify(plan)); }, [plan, loaded]);
+  const planRef = useRef(plan); planRef.current = plan;
+  const ver = useRef(0);               // last server version we know of
+  const lastKey = useRef('');          // key of the plan the server is known to hold
+  const ready = useRef(false);         // autosave allowed (initial reconciliation finished, no pending choice)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const chain = useRef<Promise<void>>(Promise.resolve()); // saves run one at a time
+  const started = useRef(false);
+
+  const save = () => {
+    chain.current = chain.current.then(async () => {
+      if (!ready.current) return;
+      const sent = planRef.current; const sentKey = planKey(sent);
+      if (sentKey === lastKey.current) { localStorage.removeItem(DIRTY); setStatus('synced'); return; }
+      setStatus('saving');
+      try {
+        const r = await saveWeddingPlan(sent, ver.current);
+        if (r.status === 'ok') {
+          ver.current = r.version; lastKey.current = sentKey;
+          if (planKey(planRef.current) === sentKey) { localStorage.removeItem(DIRTY); setStatus('synced'); }
+        } else if (r.status === 'conflict') {
+          ready.current = false; setChoice({ server: r.plan, local: sent, version: r.version, conflict: true }); setStatus('choose');
+        } else setStatus('error');
+      } catch { setStatus('error'); }
+    });
+  };
+
+  // Initial load + reconciliation between this device's copy and the account's copy.
+  useEffect(() => {
+    if (started.current) return; started.current = true;
+    setToday(todayLocal());
+    const owner = localStorage.getItem(OWNER);
+    let local = parsePlan(localStorage.getItem(KEY));
+    if (!userId) {
+      if (owner) { localStorage.removeItem(KEY); localStorage.removeItem(OWNER); localStorage.removeItem(DIRTY); local = EMPTY_PLAN; } // someone logged out: drop their copy
+      setPlan(local); setLoaded(true); return;
+    }
+    if (owner && owner !== userId) { localStorage.removeItem(DIRTY); local = EMPTY_PLAN; }       // another account's copy: never adopt it
+    const sameOwner = owner === userId; const dirty = localStorage.getItem(DIRTY) === '1';
+    localStorage.setItem(OWNER, userId);
+    setPlan(local); setLoaded(true);
+    (async () => {
+      try {
+        const r = await loadWeddingPlan();
+        if (r.status !== 'ok') { setStatus('error'); return; }
+        ver.current = r.version;
+        if (!r.plan) { // nothing on the server yet: upload what this device has
+          lastKey.current = planKey(EMPTY_PLAN); ready.current = true;
+          if (!isEmptyPlan(local)) save(); else setStatus('synced');
+          return;
+        }
+        const sk = planKey(r.plan);
+        if (isEmptyPlan(local) || planKey(local) === sk || (sameOwner && !dirty)) {
+          lastKey.current = sk; setPlan(r.plan); localStorage.removeItem(DIRTY); ready.current = true; setStatus('synced');
+        } else { setChoice({ server: r.plan, local, version: r.version, conflict: false }); setStatus('choose'); }
+      } catch { setStatus('error'); }
+    })();
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Local cache + debounced autosave.
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem(KEY, JSON.stringify(plan));
+    window.dispatchEvent(new CustomEvent('wedding-plan-date', { detail: plan.date }));
+    if (!userId || !ready.current || planKey(plan) === lastKey.current) return;
+    localStorage.setItem(DIRTY, '1'); setStatus('saving');
+    clearTimeout(timer.current); timer.current = setTimeout(save, 800);
+  }, [plan, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const resolve = (pick: 'server' | 'local' | 'merge') => {
+    if (!choice) return;
+    ver.current = choice.version; lastKey.current = planKey(choice.server);
+    const next = pick === 'server' ? choice.server : pick === 'merge' ? mergePlans(choice.server, choice.local) : planRef.current;
+    ready.current = true; setChoice(null); setStatus('saving');
+    if (pick === 'server') localStorage.removeItem(DIRTY);
+    if (planKey(next) !== planKey(planRef.current)) setPlan(next); else save();
+    if (pick === 'server') setStatus('synced');
+  };
 
   const upd = (f: (p: Plan) => Plan) => setPlan((p) => f(p));
   const daysLeft = plan.date && today ? daysBetween(today, plan.date) : null;
@@ -43,6 +126,26 @@ export function Planner() {
 
   if (!loaded) return <div className="card h-64 animate-pulse" aria-busy="true" />;
 
+  const banner = (
+    <div className="no-print" role="status" aria-live="polite">
+      {status === 'anon' && <p className="flex flex-wrap items-center gap-x-2 rounded-xl border border-line bg-surface2 px-4 py-3 text-sm"><Cloud className="size-4 text-muted" />แผนนี้เก็บในเบราว์เซอร์นี้เท่านั้น <Link href="/login?next=/wedding" className="font-semibold text-brand underline">เข้าสู่ระบบ</Link> หรือ <Link href="/register?next=/wedding" className="font-semibold text-brand underline">สมัครสมาชิก</Link> เพื่อซิงก์แผนไว้ในบัญชี ดูได้จากทุกเครื่อง</p>}
+      {status === 'loading' && <p className="px-1 text-sm text-muted">กำลังโหลดแผนจากบัญชี…</p>}
+      {status === 'saving' && <p className="px-1 text-sm text-muted"><Cloud className="mr-1 inline size-4" />กำลังบันทึก…</p>}
+      {status === 'synced' && <p className="px-1 text-sm text-muted"><Cloud className="mr-1 inline size-4 text-brand" />ซิงก์กับบัญชีแล้ว</p>}
+      {status === 'error' && <p className="flex flex-wrap items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm">บันทึกเข้าบัญชีไม่สำเร็จ (ข้อมูลยังอยู่ในเครื่องนี้) <button type="button" className="btn btn-ghost !py-1 text-sm" onClick={() => { if (!ready.current) { location.reload(); return; } setStatus('saving'); save(); }}>ลองอีกครั้ง</button></p>}
+      {status === 'choose' && choice && (
+        <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-4 text-sm">
+          <p className="font-semibold">{choice.conflict ? 'แผนในบัญชีถูกแก้จากอีกเครื่อง' : 'พบแผนในบัญชีที่ต่างจากแผนในเครื่องนี้'} — เลือกว่าจะใช้อันไหน (จะยังไม่บันทึกทับจนกว่าคุณจะเลือก)</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary !py-2 text-sm" onClick={() => resolve('merge')}>รวมสองแผน (แนะนำ)</button>
+            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => resolve('server')}>ใช้แผนในบัญชี</button>
+            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => resolve('local')}>ใช้แผนในเครื่องนี้ (ทับบัญชี)</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   const dueBadge = (offset: number, done: boolean) => {
     if (!plan.date) return <span className="text-xs text-muted">{relText(offset)}</span>;
     const due = addDays(plan.date, -offset);
@@ -53,6 +156,7 @@ export function Planner() {
 
   return (
     <div className="space-y-8" id="planner">
+      {banner}
       {/* date + progress */}
       <section className="card p-6 sm:p-8">
         <div className="flex flex-wrap items-end gap-6">
@@ -65,7 +169,7 @@ export function Planner() {
           </div>
           <div className="no-print ml-auto flex gap-2">
             <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => window.print()}><Printer className="size-4" />พิมพ์ / PDF</button>
-            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => { if (confirm('ล้างแผนทั้งหมดในเครื่องนี้?')) setPlan(EMPTY_PLAN); }}><RotateCcw className="size-4" />ล้าง</button>
+            <button type="button" className="btn btn-ghost !py-2 text-sm" onClick={() => { if (confirm(userId ? 'ล้างแผนทั้งหมด? (จะล้างในบัญชีและทุกเครื่องด้วย)' : 'ล้างแผนทั้งหมดในเครื่องนี้?')) setPlan(EMPTY_PLAN); }}><RotateCcw className="size-4" />ล้าง</button>
           </div>
         </div>
         {plan.date && daysLeft !== null && daysLeft < 60 && daysLeft >= 0 && (
@@ -149,7 +253,7 @@ export function Planner() {
           )}
         </div>
       </section>
-      <p className="no-print text-center text-xs text-muted">ข้อมูลแผนและงบเก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น ไม่ถูกส่งไปที่เซิร์ฟเวอร์ (ล้างข้อมูลเบราว์เซอร์แล้วจะหาย)</p>
+      <p className="no-print text-center text-xs text-muted">{userId ? 'แผนของคุณซิงก์ไว้ในบัญชี เห็นได้เฉพาะคุณเท่านั้น และมีสำเนาในเบราว์เซอร์ไว้ใช้ตอนไม่มีเน็ต' : 'ข้อมูลแผนและงบเก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น ไม่ถูกส่งไปที่เซิร์ฟเวอร์ (ล้างข้อมูลเบราว์เซอร์แล้วจะหาย)'}</p>
     </div>
   );
 }

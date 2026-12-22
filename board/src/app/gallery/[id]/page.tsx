@@ -8,6 +8,7 @@ import { db } from '@/db';
 import { images, users } from '@/db/schema';
 import { currentUser, isMod } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/images';
+import { imgSrc } from '@/lib/imgsrc';
 import { timeAgo } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
 import { deleteImage } from '../../actions';
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const id = Number((await params).id);
   const [i] = Number.isInteger(id) ? await db.select().from(images).where(eq(images.id, id)).limit(1) : [];
-  return { title: i?.caption || 'รูปภาพ', openGraph: i ? { images: [`/media/${i.thumbKey}`] } : undefined };
+  return { title: i?.caption || 'รูปภาพ', openGraph: i ? { images: [imgSrc(i, 'thumb')] } : undefined };
 }
 
 export default async function ImagePage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,7 +41,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
       <nav className="text-sm text-muted"><Link href="/gallery" className="hover:text-ink">แกลเลอรี</Link> / <Link href={`/gallery?cat=${i.category}`} className="hover:text-ink">{catLabel}</Link></nav>
       <figure className="card relative overflow-hidden bg-black/5 p-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/media/${i.key}`} alt={i.caption || `ภาพโดย ${u.displayName}`} width={i.width} height={i.height} className="mx-auto max-h-[80vh] w-auto rounded-xl object-contain" />
+        <img src={imgSrc(i, 'full')} referrerPolicy="no-referrer" alt={i.caption || `ภาพโดย ${u.displayName}`} width={i.width} height={i.height} className="mx-auto max-h-[80vh] w-auto rounded-xl object-contain" />
         {older && <Link aria-label="รูปก่อนหน้า" href={`/gallery/${older.id}`} className="btn btn-ghost absolute left-4 top-1/2 !p-2.5"><ChevronLeft className="size-5" /></Link>}
         {newer && <Link aria-label="รูปถัดไป" href={`/gallery/${newer.id}`} className="btn btn-ghost absolute right-4 top-1/2 !p-2.5"><ChevronRight className="size-5" /></Link>}
       </figure>
@@ -48,6 +49,7 @@ export default async function ImagePage({ params }: { params: Promise<{ id: stri
         <Avatar name={u.displayName} username={u.username} />
         <div className="text-sm"><Link href={`/u/${u.username}`} className="font-semibold hover:text-brand">{u.displayName}</Link><div className="text-muted">{timeAgo(i.createdAt)} · {i.width}×{i.height}</div></div>
         {i.caption && <p className="basis-full text-sm sm:ml-4 sm:basis-auto">{i.caption}</p>}
+        {i.albumUrl && <a href={i.albumUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-muted underline hover:text-ink">ดูอัลบั้มต้นฉบับใน Google Photos</a>}
         <Link href={`/gallery/${id}/report`} className="text-xs text-muted underline hover:text-ink">แจ้งลบรูปนี้</Link>
         {me && (me.id === i.userId || isMod(me)) && <form action={deleteImage.bind(null, id)} className="ml-auto"><button className="btn btn-ghost !py-2 text-sm text-red-500"><Trash2 className="size-4" />ลบรูป</button></form>}
       </div>

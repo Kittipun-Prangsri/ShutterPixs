@@ -14,4 +14,4 @@ const abs = (key: string) => { if (!isValidKey(key)) throw new Error('bad key');
 
 export async function put(key: string, data: Buffer) { const p = abs(key); await mkdir(path.dirname(p), { recursive: true }); await writeFile(p, data); }
 export async function get(key: string) { return readFile(abs(key)); }
-export async function remove(key: string) { await unlink(abs(key)).catch(() => {}); }
+export async function remove(key: string) { if (!isValidKey(key)) return; await unlink(abs(key)).catch(() => {}); } // external (Google Photos) rows have empty keys

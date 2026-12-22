@@ -8,7 +8,11 @@ const c = (s: string, max: number) => s.trim().slice(0, max);
 
 export function InvitationGenerator() {
   const [f, setF] = useState({ groom: '', bride: '', date: '', time: '', venue: '', map: '', rsvp: '' });
-  useEffect(() => { const d = parsePlan(localStorage.getItem(KEY)).date; if (d) setF((x) => ({ ...x, date: d })); }, []);
+  useEffect(() => {
+    const d = parsePlan(localStorage.getItem(KEY)).date; if (d) setF((x) => ({ ...x, date: d }));
+    const on = (e: Event) => { const v = (e as CustomEvent<string>).detail; if (typeof v === 'string' && v) setF((x) => ({ ...x, date: v })); };
+    window.addEventListener('wedding-plan-date', on); return () => window.removeEventListener('wedding-plan-date', on);
+  }, []);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const texts = useMemo(() => {

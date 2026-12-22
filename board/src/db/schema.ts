@@ -1,4 +1,4 @@
-import { pgSchema, serial, text, integer, boolean, timestamp, uuid, primaryKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgSchema, serial, text, integer, boolean, timestamp, uuid, primaryKey, index, uniqueIndex, jsonb } from 'drizzle-orm/pg-core';
 
 export const board = pgSchema('board');
 export const roleEnum = board.enum('role', ['user', 'mod', 'admin']);
@@ -97,8 +97,10 @@ export const images = board.table('images', {
   height: integer('height').notNull(),
   bytes: integer('bytes').notNull(),
   organizerId: integer('organizer_id').references(() => organizers.id, { onDelete: 'set null' }), // set when uploaded to an organizer portfolio
+  externalUrl: text('external_url'), // Google Photos base URL (hotlinked, no file stored; key/thumbKey are '' then)
+  albumUrl: text('album_url'),       // the shared album it came from (fallback link)
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('images_org_idx').on(t.organizerId), index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
+}, (t) => [uniqueIndex('images_external_uq').on(t.externalUrl), index('images_org_idx').on(t.organizerId), index('images_cat_idx').on(t.category, t.createdAt), index('images_user_idx').on(t.userId)]);
 
 // Days the photographer is unavailable (holiday, other job…). Admin-managed.
 export const bookingBlocks = board.table('booking_blocks', {
@@ -157,3 +159,11 @@ export const imageReports = board.table('image_reports', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
 }, (t) => [index('reports_status_idx').on(t.status, t.createdAt)]);
+
+// ───────── Wedding planner (synced per account) ─────────
+export const weddingPlans = board.table('wedding_plans', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  data: jsonb('data').notNull(),            // validated/sanitised Plan (see lib/wedding.ts)
+  version: integer('version').notNull().default(1), // optimistic concurrency: bumped on every save
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

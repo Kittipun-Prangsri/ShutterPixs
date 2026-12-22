@@ -7,6 +7,7 @@ import { packages } from '@/db/schema';
 import { baht } from '@/lib/format';
 import { approvedCards } from '@/lib/organizers';
 import { OrgCard } from '@/components/OrgCard';
+import { currentUser } from '@/lib/auth';
 import { Planner } from '@/components/wedding/Planner';
 import { InvitationGenerator } from '@/components/wedding/InvitationGenerator';
 
@@ -26,6 +27,7 @@ const CARD_MUST_HAVE = [
 ];
 
 export default async function Wedding() {
+  const me = await currentUser();
   const [pkgs, orgs] = await Promise.all([
     db.select().from(packages).where(and(eq(packages.eventType, 'wedding'), eq(packages.active, true))).orderBy(asc(packages.price)),
     approvedCards({ type: 'wedding', limit: 3 }),
@@ -43,7 +45,7 @@ export default async function Wedding() {
         </div>
       </header>
 
-      <Planner />
+      <Planner userId={me?.id ?? null} />
 
       <section id="invitation" aria-labelledby="inv" className="scroll-mt-24 space-y-6">
         <div><h2 id="inv" className="text-2xl font-extrabold text-brand">คู่มือทำการ์ดเชิญงานแต่ง</h2>

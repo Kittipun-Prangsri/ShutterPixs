@@ -6,6 +6,7 @@ import { Upload } from 'lucide-react';
 import { db } from '@/db';
 import { images, users } from '@/db/schema';
 import { CATEGORIES, CATEGORY_KEYS } from '@/lib/images';
+import { imgSrc } from '@/lib/imgsrc';
 export const metadata: Metadata = { title: 'แกลเลอรี' };
 export const dynamic = 'force-dynamic';
 const PAGE = 30;
@@ -21,7 +22,7 @@ export default async function Gallery({ searchParams }: { searchParams: Promise<
     <div className="space-y-6">
       <header className="flex flex-wrap items-center gap-3">
         <div><h1 className="text-3xl font-extrabold">แกลเลอรี</h1><p className="text-muted">ผลงานจากสมาชิกในชุมชน</p></div>
-        <Link href="/gallery/upload" className="btn btn-primary ml-auto"><Upload className="size-4" />อัปโหลดรูป</Link>
+        <div className="ml-auto flex flex-wrap gap-2"><Link href="/gallery/import" className="btn btn-ghost">นำเข้าจาก Google Photos</Link><Link href="/gallery/upload" className="btn btn-primary"><Upload className="size-4" />อัปโหลดรูป</Link></div>
       </header>
       <nav aria-label="หมวดภาพ" className="flex flex-wrap gap-2 text-sm">
         <Link href="/gallery" className={`rounded-full px-3.5 py-1.5 font-semibold ${!cat ? 'bg-brand text-white' : 'bg-surface2 text-muted hover:text-ink'}`}>ทั้งหมด</Link>
@@ -33,7 +34,7 @@ export default async function Gallery({ searchParams }: { searchParams: Promise<
             <li key={i.id} className="break-inside-avoid">
               <Link href={`/gallery/${i.id}`} className="group relative block overflow-hidden rounded-2xl bg-surface2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/media/${i.thumbKey}`} alt={i.caption || `ภาพโดย ${name}`} width={640} height={Math.round((640 * i.height) / i.width)} loading="lazy" decoding="async" className="h-auto w-full transition duration-500 group-hover:scale-105" />
+                <img src={imgSrc(i, 'thumb')} referrerPolicy="no-referrer" alt={i.caption || `ภาพโดย ${name}`} width={640} height={Math.round((640 * i.height) / i.width)} loading="lazy" decoding="async" className="h-auto w-full transition duration-500 group-hover:scale-105" />
                 <span className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/70 to-transparent p-3 text-xs text-white transition group-hover:translate-y-0">{i.caption || name}</span>
               </Link>
             </li>

@@ -49,18 +49,60 @@ export type Plan = {
 };
 export const EMPTY_PLAN: Plan = { date: '', done: {}, custom: [], budgetTotal: '', budget: {} };
 
-/** Defensive parse: localStorage is user-editable, never trust its shape. */
+/** Defensive sanitiser: input comes from localStorage / the network, so never trust its shape. Used on client AND server. */
+export function sanitizePlan(input: unknown): Plan {
+  if (!input || typeof input !== 'object') return EMPTY_PLAN;
+  const p = input as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'string' && /^\d{0,10}$/.test(v) ? v : '');
+  const doneIn = p.done && typeof p.done === 'object' ? (p.done as Record<string, unknown>) : {};
+  const done: Record<string, boolean> = {};
+  for (const t of CHECKLIST) if (doneIn[t.id] === true) done[t.id] = true;
+  const budgetIn = p.budget && typeof p.budget === 'object' ? (p.budget as Record<string, unknown>) : {};
+  const budget: Record<string, { planned: string; actual: string }> = {};
+  for (const [k] of BUDGET_CATS) {
+    const b = budgetIn[k];
+    if (b && typeof b === 'object') { const bb = b as Record<string, unknown>; budget[k] = { planned: num(bb.planned), actual: num(bb.actual) }; }
+  }
+  const seen = new Set<string>();
+  const custom: Plan['custom'] = [];
+  if (Array.isArray(p.custom)) {
+    for (const c of p.custom.slice(0, 100)) {
+      if (!c || typeof c !== 'object') continue;
+      const cc = c as Record<string, unknown>;
+      if (typeof cc.text !== 'string' || !cc.text.trim()) continue;
+      const id = String(cc.id ?? '').slice(0, 40);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      custom.push({ id, text: cc.text.slice(0, 200), due: isDate(cc.due) ? cc.due : '', done: cc.done === true });
+    }
+  }
+  return { date: isDate(p.date) ? p.date : '', done, custom, budgetTotal: num(p.budgetTotal), budget };
+}
+
 export function parsePlan(raw: string | null): Plan {
   if (!raw) return EMPTY_PLAN;
-  try {
-    const p = JSON.parse(raw) as Partial<Plan>;
-    const num = (v: unknown) => (typeof v === 'string' && /^\d{0,10}$/.test(v) ? v : '');
-    const done: Record<string, boolean> = {};
-    for (const t of CHECKLIST) if (p.done && p.done[t.id] === true) done[t.id] = true;
-    const budget: Record<string, { planned: string; actual: string }> = {};
-    for (const [k] of BUDGET_CATS) { const b = p.budget?.[k]; if (b) budget[k] = { planned: num(b.planned), actual: num(b.actual) }; }
-    const custom = Array.isArray(p.custom) ? p.custom.filter((c) => c && typeof c.text === 'string').slice(0, 100)
-      .map((c) => ({ id: String(c.id).slice(0, 40), text: c.text.slice(0, 200), due: isDate(c.due) ? c.due : '', done: c.done === true })) : [];
-    return { date: isDate(p.date) ? p.date : '', done, custom, budgetTotal: num(p.budgetTotal), budget };
-  } catch { return EMPTY_PLAN; }
+  try { return sanitizePlan(JSON.parse(raw)); } catch { return EMPTY_PLAN; }
+}
+
+export const isEmptyPlan = (p: Plan) =>
+  !p.date && !Object.keys(p.done).length && !p.custom.length && !p.budgetTotal && !Object.values(p.budget).some((b) => b.planned || b.actual);
+
+/** Canonical string for equality checks (sanitizePlan builds keys in a fixed order). */
+export const planKey = (p: Plan) => JSON.stringify(sanitizePlan(p));
+
+/** Union merge: ticked wins, custom tasks unioned by id, scalar fields prefer the account's value then fall back to local. */
+export function mergePlans(account: Plan, local: Plan): Plan {
+  const ids = new Set(account.custom.map((c) => c.id));
+  const budget: Plan['budget'] = {};
+  for (const [k] of BUDGET_CATS) {
+    const a = account.budget[k], l = local.budget[k];
+    if (a || l) budget[k] = { planned: a?.planned || l?.planned || '', actual: a?.actual || l?.actual || '' };
+  }
+  return sanitizePlan({
+    date: account.date || local.date,
+    done: { ...local.done, ...account.done },
+    custom: [...account.custom, ...local.custom.filter((c) => !ids.has(c.id))],
+    budgetTotal: account.budgetTotal || local.budgetTotal,
+    budget,
+  });
 }

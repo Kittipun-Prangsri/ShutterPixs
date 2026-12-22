@@ -25,6 +25,8 @@ const registerSchema = z.object({
   displayName: z.string().trim().min(1, 'กรอกชื่อที่แสดง').max(40),
 });
 
+import { safeNext } from '@/lib/next-path';
+
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
   if (!rateLimit(`reg:${await ip()}`, 5, 60 * 60_000)) return { error: 'สมัครบ่อยเกินไป ลองใหม่ภายหลัง' };
   const p = registerSchema.safeParse(Object.fromEntries(fd));
@@ -36,7 +38,7 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(users);
   const [u] = await db.insert(users).values({ username, email, displayName, passwordHash: await hashPassword(password), role: n === 0 ? 'admin' : 'user' }).returning({ id: users.id });
   await createSession(u.id);
-  redirect('/');
+  redirect(safeNext(fd.get('next')));
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -48,7 +50,7 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const ok = await verifyPassword(password, u?.passwordHash ?? '$2a$11$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi');
   if (!u || !ok) return { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
   await createSession(u.id);
-  redirect('/');
+  redirect(safeNext(fd.get('next')));
 }
 
 export async function logout() { await destroySession(); redirect('/'); }
@@ -257,5 +259,25 @@ export async function deleteImage(id: number) {
   await db.delete(images).where(eq(images.id, id));
   await remove(img.key); await remove(img.thumbKey);
   revalidatePath('/gallery');
+  redirect('/gallery');
+}
+
+// ───────── Google Photos album import (hotlink only — no files are downloaded or stored) ─────────
+import { fetchAlbum } from '@/lib/gphotos';
+
+export async function importAlbum(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await currentUser();
+  if (!me) return { error: 'กรุณาเข้าสู่ระบบก่อน' };
+  const category = String(fd.get('category') ?? '');
+  if (!CATEGORY_KEYS.includes(category)) return { error: 'เลือกหมวดหมู่ภาพ' };
+  if (fd.get('rights') !== 'on') return { error: 'กรุณายืนยันว่าคุณเป็นเจ้าของรูปหรือได้รับอนุญาตให้เผยแพร่' };
+  if (!rateLimit(`gpimport:${me.id}`, 6, 60 * 60_000)) return { error: 'นำเข้าถี่เกินไป รอสักครู่' };
+  const caption = String(fd.get('caption') ?? '').trim().slice(0, 200);
+  const album = await fetchAlbum(String(fd.get('url') ?? ''));
+  if (!album.ok) return { error: album.error };
+  const rows = album.images.map((x) => ({ userId: me.id, category, caption, key: '', thumbKey: '', bytes: 0, width: x.width, height: x.height, externalUrl: x.url, albumUrl: album.albumUrl }));
+  const ins = await db.insert(images).values(rows).onConflictDoNothing().returning({ id: images.id });
+  revalidatePath('/gallery');
+  if (!ins.length) return { error: 'รูปในอัลบั้มนี้ถูกนำเข้าไว้แล้วทั้งหมด' };
   redirect('/gallery');
 }
