@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { BedDouble, CalendarCheck, Car, Check, Clock, Plus, Star } from 'lucide-react';
-import { GROUPS, TRAVEL } from '@/lib/pricing';
+import { pricedGroups, getTravel } from '@/lib/site-settings';
 import { baht } from '@/lib/format';
 import { site } from '@/lib/site';
 import { Contact } from '@/components/Contact';
@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Pricing() {
+  const [groups, travel] = await Promise.all([pricedGroups(), getTravel()]);
   return (
     <div className="space-y-14">
       <header className="card p-8 sm:p-12" style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--brand-2) 18%, var(--surface)), var(--surface))' }}>
@@ -22,11 +23,11 @@ export default async function Pricing() {
         <h1 className="mt-2 text-4xl font-extrabold leading-tight text-brand sm:text-5xl">เรทราคา &amp; แพ็กเกจ</h1>
         <p className="mt-3 max-w-xl text-muted">เลือกแพ็กเกจที่ตรงกับช่วงเวลาของงาน ราคาชัดเจน ไม่มีค่าใช้จ่ายแอบแฝง เช็กคิวว่างแล้วจองได้ในไม่กี่ขั้นตอน</p>
         <nav aria-label="ข้ามไปยังหมวด" className="mt-6 flex flex-wrap gap-2 text-sm">
-          {GROUPS.map((g) => <a key={g.id} href={`#${g.id}`} className="rounded-full bg-surface2 px-3.5 py-1.5 font-semibold text-muted hover:text-ink">{g.title}</a>)}
+          {groups.map((g) => <a key={g.id} href={`#${g.id}`} className="rounded-full bg-surface2 px-3.5 py-1.5 font-semibold text-muted hover:text-ink">{g.title}</a>)}
         </nav>
       </header>
 
-      {GROUPS.map((g) => (
+      {groups.map((g) => (
         <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="scroll-mt-24 space-y-5">
           <div><h2 id={`${g.id}-h`} className="text-2xl font-extrabold text-brand">{g.title}</h2><p className="text-muted">{g.subtitle}</p></div>
           <div className={`grid gap-4 sm:grid-cols-2 ${g.pkgs.length >= 4 && g.id !== 'ordination' ? 'lg:grid-cols-4' : ''} ${g.pkgs.length === 5 ? 'xl:grid-cols-5' : ''}`}>
@@ -66,12 +67,12 @@ export default async function Pricing() {
         <div className="grid gap-0 md:grid-cols-[1.1fr_1fr]">
           <div className="p-6 sm:p-8">
             <div className="flex items-center gap-2 text-sm font-bold text-brand2"><Car className="size-4" aria-hidden />ค่าเดินทาง</div>
-            <h2 id="travel-h" className="mt-1 text-2xl font-extrabold">{TRAVEL.title}</h2>
-            <p className="mt-2 text-muted">{TRAVEL.lead}</p>
-            <p className="mt-4 flex gap-2 text-sm text-muted"><BedDouble className="mt-0.5 size-4 shrink-0 text-brand2" aria-hidden /><span>{TRAVEL.note}</span></p>
+            <h2 id="travel-h" className="mt-1 text-2xl font-extrabold">{travel.title}</h2>
+            <p className="mt-2 text-muted">{travel.lead}</p>
+            <p className="mt-4 flex gap-2 text-sm text-muted"><BedDouble className="mt-0.5 size-4 shrink-0 text-brand2" aria-hidden /><span>{travel.note}</span></p>
           </div>
           <ul className="grid content-center gap-3 border-t border-line bg-[color-mix(in_srgb,var(--brand)_6%,transparent)] p-6 sm:p-8 md:border-l md:border-t-0">
-            {TRAVEL.tiers.map((t) => (
+            {travel.tiers.map((t) => (
               <li key={t.km} className="flex items-baseline justify-between gap-4 rounded-2xl border border-line bg-bg px-5 py-4">
                 <span className="text-sm text-muted">ระยะทางไม่เกิน <b className="text-lg text-ink">{t.km}</b> กม.</span>
                 <b className="text-2xl text-brand">{baht(t.price)}</b>

@@ -12,12 +12,13 @@ export const dynamic = 'force-dynamic';
 export default async function Admin() {
   const me = await currentUser();
   if (me?.role !== 'admin') notFound();
-  const [[b], [o], [r], [rv], [g]] = await Promise.all([
+  const [[b], [o], [r], [rv], [g], [pk]] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(eq(bookings.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(organizers).where(eq(organizers.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(imageReports).where(eq(imageReports.status, 'open')),
     db.select({ n: sql<number>`count(*)::int` }).from(reviews).where(eq(reviews.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(albums).where(sql`(board.albums.status = 'pending' or (board.albums.status = 'approved' and exists (select 1 from board.images i where i.album_id = board.albums.id and i.status = 'pending')))`),
+    db.select({ n: sql<number>`count(*)::int` }).from(packages).where(eq(packages.active, true)),
   ]);
   const today = todayTH(), ym = today.slice(0, 7);
   const [[m], upcoming] = await Promise.all([
@@ -32,6 +33,7 @@ export default async function Admin() {
     { href: '/gallery/review', title: 'ตรวจอัลบั้มแกลเลอรี', desc: 'อัลบั้มรออนุมัติ · ซ่อน', n: g.n },
     { href: '/admin/reports', title: 'รายงานรูปภาพ', desc: 'คำขอแจ้งลบรูป', n: r.n },
     { href: '/admin/reviews', title: 'ตรวจรีวิว', desc: 'รีวิวรออนุมัติ', n: rv.n },
+    { href: '/admin/pricing', title: 'แก้ไขราคา', desc: 'แพ็กเกจที่เปิดขาย · ค่าเดินทาง · บริการเสริม', n: pk.n },
   ];
   return (
     <div className="space-y-6">

@@ -67,7 +67,7 @@ export const TRAVEL = {
   tiers: [{ km: 100, price: 1000 }, { km: 200, price: 1500 }],
   note: 'งานต่างจังหวัดหรือไกลเกิน 200 กม. อาจมีค่าเดินทางและค่าที่พักเพิ่มเติม ประเมินตามระยะทางและเวลาจริง ทีมงานจะแจ้งยอดที่ชัดเจนก่อนยืนยันคิวทุกครั้ง',
 };
-export const travelLine = () => TRAVEL.tiers.map((t) => `ไม่เกิน ${t.km} กม. ฿${t.price.toLocaleString('en-US')}`).join(' · ');
+export const travelLine = (tiers: { km: number; price: number }[] = TRAVEL.tiers) => tiers.map((t) => `ไม่เกิน ${t.km} กม. ฿${t.price.toLocaleString('en-US')}`).join(' · ');
 
 export const ALL_PACKAGES = GROUPS.flatMap((g) => g.pkgs.map((p) => ({ name: p.name, eventType: g.eventType, price: p.price, description: `${p.label} · ${p.time} — ${p.blurb}` })));
 /** Demo packages from the first seed; deactivated (never deleted, bookings may reference them) once the real rate card is synced. */

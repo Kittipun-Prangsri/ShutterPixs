@@ -98,6 +98,13 @@ export const reviews = board.table('reviews', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('reviews_status_idx').on(t.status, t.createdAt)]);
 
+// Admin-editable site settings (travel fee, add-on prices). One JSON document per key; code defaults apply when a key is absent.
+export const settings = board.table('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ───────── Gallery ─────────
 // Albums group a member's photos (one upload batch / one event). Moderation + curation happen at album level.
 export const albums = board.table('albums', {

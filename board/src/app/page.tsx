@@ -13,7 +13,7 @@ import { Contact } from '@/components/Contact';
 import { ReviewsSection } from '@/components/ReviewsSection';
 import { imgSrc } from '@/lib/imgsrc';
 import { HeroSlides } from '@/components/HeroSlides';
-import { GROUPS } from '@/lib/pricing';
+import { pricedGroups } from '@/lib/site-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +39,7 @@ export default async function Home() {
   const heroes = landscape.length ? landscape : await db.select({ key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images).where(imagePublic).orderBy(desc(images.createdAt)).limit(5);
   const order = Object.keys(WORK);
   const work = starts.filter((w) => WORK[w.type]).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
-  const prices = GROUPS.flatMap((g) => g.pkgs.map((p) => p.price));
+  const prices = (await pricedGroups()).flatMap((g) => g.pkgs.map((p) => p.price));
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
   const ld = {
     '@context': 'https://schema.org', '@type': 'ProfessionalService', name: 'Shutter Pix Wedding Studio', url: process.env.NEXT_PUBLIC_SITE_URL || undefined,

@@ -17,10 +17,11 @@ async function main() {
     ]);
     console.log('seeded categories');
   }
-  // Rate card → bookable packages (idempotent: update by name, insert if missing, retire the old demo packages).
+  // Rate card → bookable packages (idempotent: insert if missing, refresh type/description, retire the old demo packages).
+  // Price and active are NEVER overwritten for existing packages: the admin edits them at /admin/pricing.
   let added = 0, updated = 0;
   for (const pkg of ALL_PACKAGES) {
-    const hit = await db.update(packages).set({ eventType: pkg.eventType, price: pkg.price, description: pkg.description, active: true }).where(eq(packages.name, pkg.name)).returning({ id: packages.id });
+    const hit = await db.update(packages).set({ eventType: pkg.eventType, description: pkg.description }).where(eq(packages.name, pkg.name)).returning({ id: packages.id });
     if (hit.length) updated++; else { await db.insert(packages).values(pkg); added++; }
   }
   await db.update(packages).set({ active: false }).where(inArray(packages.name, LEGACY_PACKAGE_NAMES));

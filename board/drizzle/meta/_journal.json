@@ -99,6 +99,13 @@
       "when": 1797950548566,
       "tag": "0013_easy_namora",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797995692965,
+      "tag": "0014_certain_sasquatch",
+      "breakpoints": true
     }
   ]
 }
