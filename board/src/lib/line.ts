@@ -19,6 +19,13 @@ async function call(path: string, body: unknown) {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.LINE_CHANNEL_ACCESS_TOKEN}` }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`LINE ${path} ${res.status}`);
 }
+export type BotReply = string | { text: string; flex: Record<string, unknown> };
+/** Replies with a Flex card when given one; if LINE rejects the card, falls back to its plain-text version so the customer always gets an answer. */
+export async function reply(replyToken: string, r: BotReply) {
+  if (typeof r === 'string') return replyText(replyToken, r);
+  try { await call('/v2/bot/message/reply', { replyToken, messages: [{ type: 'flex', altText: r.text.replace(/\s+/g, ' ').slice(0, 390), contents: r.flex }] }); }
+  catch (e) { console.error('[line] flex failed, sending text:', e instanceof Error ? e.message : e); await replyText(replyToken, r.text); }
+}
 export const replyText = (replyToken: string, text: string) => call('/v2/bot/message/reply', { replyToken, messages: [{ type: 'text', text: text.slice(0, 4900) } satisfies Msg] });
 
 /** Push a message to the studio owner (LINE_ADMIN_USER_ID). Best effort: never throws, never blocks a booking. */

@@ -1,8 +1,10 @@
 import 'server-only';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { bookings, packages } from '@/db/schema';
 import { baht } from './format';
+import type { BotReply } from './line';
+import { packagesFlex, queueFlex } from './lineflex';
 import { monthAvailability } from './availability';
 import { addMonths, todayTH } from './dates';
 
@@ -24,7 +26,15 @@ async function priceSummary(type?: string) {
   return [...by.entries()].map(([t, ps]) => `• ${TYPE_TH[t] ?? t}: เริ่มต้น ${baht(Math.min(...ps))} (${ps.length} แพ็กเกจ)`).join('\n');
 }
 
-export async function buildReply(raw: string): Promise<string> {
+async function activePackages() {
+  return db.select({ name: packages.name, price: packages.price, eventType: packages.eventType, description: packages.description }).from(packages)
+    .where(eq(packages.active, true)).orderBy(asc(packages.price)).then((rows) => {
+      const rank = (t: string) => { const i = ['wedding', 'ordination', 'graduation'].indexOf(t); return i < 0 ? 9 : i; };
+      return rows.sort((a, b) => rank(a.eventType) - rank(b.eventType) || a.price - b.price);   // weddings first, cheapest first within a type
+    });
+}
+
+export async function buildReply(raw: string): Promise<BotReply> {
   const text = raw.trim().slice(0, 500); const t = text.toLowerCase();
   const id = text.match(BOOKING_ID)?.[0]?.toUpperCase();
   if (id) {
@@ -38,12 +48,16 @@ export async function buildReply(raw: string): Promise<string> {
     return s ? `${TYPE_TH[type]}\n${s}\nดูรายละเอียดและจองคิว: ${link('/pricing')}` : `${TYPE_TH[type]}: ขอให้แอดมินส่งรายละเอียดให้นะครับ ระหว่างนี้ดูผลงานได้ที่ ${link('/gallery')}`;
   }
   if (/ราคา|แพ็กเกจ|แพคเกจ|package|โปร/.test(t)) {
-    const s = await priceSummary(); return s ? `แพ็กเกจของเรา\n${s}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
+    const s = await priceSummary(); const text = s ? `แพ็กเกจของเรา\n${s}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
+    const flex = packagesFlex(await activePackages(), SITE);
+    return flex ? { text, flex } : text;
   }
   if (/คิว|ว่าง|วันไหน|จอง/.test(t)) {
     const days = await nextAvailable(5);
     const list = days.length ? `วันว่างใกล้ ๆ นี้:\n${days.map((d) => `• ${thaiDate(d)}`).join('\n')}\n` : '';
-    return `${list}ดูปฏิทินเต็มและจองคิว: ${link('/booking/calendar')}\nถ้าจองแล้ว ส่งรหัสจองมาเช็กสถานะได้เลยครับ`;
+    const text = `${list}ดูปฏิทินเต็มและจองคิว: ${link('/booking/calendar')}\nถ้าจองแล้ว ส่งรหัสจองมาเช็กสถานะได้เลยครับ`;
+    const flex = queueFlex(days.map((d) => ({ iso: d, label: thaiDate(d) })), SITE);
+    return flex ? { text, flex } : text;
   }
   if (/ผลงาน|portfolio|รูป/.test(t)) return `ดูผลงานได้ที่ ${link('/gallery')}`;
   return `ขอบคุณที่ติดต่อ ShutterPixs ครับ 📸 ได้รับข้อความแล้ว แอดมินจะตอบกลับโดยเร็ว\nระหว่างนี้พิมพ์ "ราคา" หรือ "คิว" เพื่อดูข้อมูลได้ทันที หรือจองออนไลน์: ${link('/booking')}`;

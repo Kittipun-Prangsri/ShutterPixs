@@ -1,4 +1,4 @@
-import { lineEnabled, replyText, verifySignature } from '@/lib/line';
+import { lineEnabled, reply, replyText, verifySignature } from '@/lib/line';
 import { WELCOME, buildReply } from '@/lib/linebot';
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     if (!e.replyToken) return;
     try {
       if (e.type === 'follow') await replyText(e.replyToken, WELCOME);
-      else if (e.type === 'message' && e.message?.type === 'text' && e.message.text) await replyText(e.replyToken, await buildReply(e.message.text));
+      else if (e.type === 'message' && e.message?.type === 'text' && e.message.text) await reply(e.replyToken, await buildReply(e.message.text));
     } catch (err) { console.error('[line] event failed:', err instanceof Error ? err.message : err); }
   }));
   return new Response('ok');                          // always 200 for handled requests so LINE doesn't retry
