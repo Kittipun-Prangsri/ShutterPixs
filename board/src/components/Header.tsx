@@ -22,7 +22,7 @@ export async function Header() {
     <header className="sticky top-0 z-40 border-b border-line bg-surface/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <MobileNav links={links} logout={me ? logout : undefined} />
-        <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" aria-label="ShutterPixs หน้าแรก" className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/logo-mark.png" alt="" width={28} height={40} className="logo-ink h-10 w-auto" />
           <span className="font-serif-brand hidden text-xl font-semibold text-brand min-[440px]:inline">ShutterPixs</span>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { CalendarCheck, Check, Clock, Plus, Star } from 'lucide-react';
-import { GROUPS } from '@/lib/pricing';
+import { BedDouble, CalendarCheck, Car, Check, Clock, Plus, Star } from 'lucide-react';
+import { GROUPS, TRAVEL } from '@/lib/pricing';
 import { baht } from '@/lib/format';
 import { site } from '@/lib/site';
 import { Contact } from '@/components/Contact';
@@ -61,6 +61,25 @@ export default async function Pricing() {
           </div>
         </section>
       ))}
+
+      <section aria-labelledby="travel-h" className="card overflow-hidden p-0">
+        <div className="grid gap-0 md:grid-cols-[1.1fr_1fr]">
+          <div className="p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-sm font-bold text-brand2"><Car className="size-4" aria-hidden />ค่าเดินทาง</div>
+            <h2 id="travel-h" className="mt-1 text-2xl font-extrabold">{TRAVEL.title}</h2>
+            <p className="mt-2 text-muted">{TRAVEL.lead}</p>
+            <p className="mt-4 flex gap-2 text-sm text-muted"><BedDouble className="mt-0.5 size-4 shrink-0 text-brand2" aria-hidden /><span>{TRAVEL.note}</span></p>
+          </div>
+          <ul className="grid content-center gap-3 border-t border-line bg-[color-mix(in_srgb,var(--brand)_6%,transparent)] p-6 sm:p-8 md:border-l md:border-t-0">
+            {TRAVEL.tiers.map((t) => (
+              <li key={t.km} className="flex items-baseline justify-between gap-4 rounded-2xl border border-line bg-bg px-5 py-4">
+                <span className="text-sm text-muted">ระยะทางไม่เกิน <b className="text-lg text-ink">{t.km}</b> กม.</span>
+                <b className="text-2xl text-brand">{baht(t.price)}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
 
       <ReviewsSection />
 

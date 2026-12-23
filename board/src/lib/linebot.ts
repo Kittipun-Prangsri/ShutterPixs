@@ -8,6 +8,7 @@ import { packagesFlex, queueFlex } from './lineflex';
 import { monthAvailability } from './availability';
 import { addMonths, todayTH } from './dates';
 import { reviewStats } from './reviews';
+import { travelLine } from './pricing';
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 const link = (p: string) => (SITE ? `${SITE}${p}` : p);
@@ -49,8 +50,8 @@ export async function buildReply(raw: string): Promise<BotReply> {
     return s ? `${TYPE_TH[type]}\n${s}\nดูรายละเอียดและจองคิว: ${link('/pricing')}` : `${TYPE_TH[type]}: ขอให้แอดมินส่งรายละเอียดให้นะครับ ระหว่างนี้ดูผลงานได้ที่ ${link('/gallery')}`;
   }
   if (/ราคา|ค่าบริการ|ค่าใช้จ่าย|เรท|แพ็กเกจ|แพคเกจ|package|price|โปร/.test(t)) {
-    const s = await priceSummary(); const text = s ? `แพ็กเกจของเรา\n${s}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
-    const flex = packagesFlex(await activePackages(), SITE);
+    const s = await priceSummary(); const text = s ? `แพ็กเกจของเรา\n${s}\n🚗 ค่าเดินทางนอกพื้นที่: ${travelLine()}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
+    const flex = packagesFlex(await activePackages(), SITE, travelLine());
     return flex ? { text, flex } : text;
   }
   if (/คิว|ว่าง|วันไหน|จอง/.test(t)) {

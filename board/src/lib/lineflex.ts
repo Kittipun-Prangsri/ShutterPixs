@@ -10,7 +10,7 @@ const uri = (label: string, href: string, primary = false): Flex => ({ type: 'bu
 export type PkgRow = { name: string; price: number; eventType: string; description: string };
 
 /** Carousel of package cards, each with a "book this package" button; last card links to the full price list. */
-export function packagesFlex(rows: PkgRow[], site: string): Flex | null {
+export function packagesFlex(rows: PkgRow[], site: string, travel?: string): Flex | null {
   const b = base(site); if (!b || !rows.length) return null;
   const cards: Flex[] = rows.slice(0, 9).map((p) => ({
     type: 'bubble', size: 'kilo',
@@ -25,6 +25,7 @@ export function packagesFlex(rows: PkgRow[], site: string): Flex | null {
   cards.push({ type: 'bubble', size: 'kilo', body: { type: 'box', layout: 'vertical', justifyContent: 'center', spacing: 'md', contents: [
     { type: 'text', text: 'ดูแพ็กเกจทั้งหมด', weight: 'bold', size: 'lg', align: 'center' },
     { type: 'text', text: 'รายละเอียดครบ พร้อมตัวอย่างงาน', size: 'sm', color: MUTED, align: 'center', wrap: true },
+    ...(travel ? [{ type: 'text', text: `🚗 ค่าเดินทางนอกพื้นที่\n${travel}`, size: 'xs', color: ACCENT, align: 'center', wrap: true }] : []),
     uri('เปิดหน้าราคา', `${b}/pricing`), uri('ดูผลงาน', `${b}/gallery`),
   ] } });
   return { type: 'carousel', contents: cards };
