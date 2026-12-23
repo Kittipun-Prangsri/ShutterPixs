@@ -147,6 +147,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
   if (!pkg) return { error: 'ไม่พบแพ็กเกจนี้' };
   const me = await currentUser();
   const day = eventDate.replaceAll('-', '');
+  const deposit = depositFor(pkg.price, (await getPaymentConfig()).depositPercent);
 
   // Check capacity and insert atomically. The advisory lock serialises concurrent bookings for the same date,
   // so two customers can never both take the last slot.
@@ -161,7 +162,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
       const r = await tx.insert(bookings).values({
         id, userId: me?.id ?? null, packageId: pkg.id, customerName: p.data.customerName, customerPhone: p.data.customerPhone,
         customerLineId: p.data.customerLineId || null, eventType: pkg.eventType, eventDate,
-        totalPrice: pkg.price, details: p.data.details ?? '',
+        totalPrice: pkg.price, depositAmount: deposit, details: p.data.details ?? '',
       }).onConflictDoNothing().returning({ id: bookings.id });
       return r.length ? ('ok' as const) : ('retry' as const);
     });
@@ -171,7 +172,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
       // Best effort: a notification failure must never undo a successful booking.
       await notifyAdmins('booking-new', `คำขอจองใหม่ ${pkg.name} วันที่ ${eventDate} โดย ${p.data.customerName}`, `/booking/admin#${id}`).catch(() => {});
       await pushAdmin(`📸 คำขอจองใหม่ ${id}\nแพ็กเกจ: ${pkg.name} (฿${pkg.price.toLocaleString('th-TH')})\nวันที่: ${eventDate}\nลูกค้า: ${p.data.customerName} · ${p.data.customerPhone}${p.data.customerLineId ? ` · LINE ${p.data.customerLineId}` : ''}${p.data.details ? `\nรายละเอียด: ${p.data.details.slice(0, 300)}` : ''}`);
-      redirect(`/booking/success?id=${id}`);
+      redirect(`/booking/success?id=${id}&t=${await payToken(id)}`);
     }
   }
   return { error: 'ระบบไม่สามารถสร้างรหัสจองได้ กรุณาลองอีกครั้ง' };
@@ -251,6 +252,8 @@ export async function setBookingPaid(_: FormState, fd: FormData): Promise<FormSt
 import { images } from '@/db/schema';
 import { processAndStore, CATEGORY_KEYS, MAX_BYTES } from '@/lib/images';
 import { remove } from '@/lib/storage';
+import { depositFor, getPaymentConfig } from '@/lib/site-settings';
+import { payToken } from '@/lib/paytoken';
 import { organizers, albums } from '@/db/schema';
 import { MAX_ORG_IMAGES } from '@/lib/organizers';
 

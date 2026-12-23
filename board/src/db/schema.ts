@@ -80,11 +80,27 @@ export const bookings = board.table('bookings', {
   eventType: text('event_type').notNull(),
   eventDate: text('event_date').notNull(), // YYYY-MM-DD
   totalPrice: integer('total_price').notNull(),
-  paidAmount: integer('paid_amount').notNull().default(0), // deposit/payments received, set by admin
+  paidAmount: integer('paid_amount').notNull().default(0), // deposit/payments received (confirmed slips + manual entries)
+  depositAmount: integer('deposit_amount'),               // snapshot at booking time; null on old rows → computed from the current deposit %
   status: bookingStatus('status').notNull().default('pending'),
   details: text('details').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('bookings_date_idx').on(t.eventDate), index('bookings_user_idx').on(t.userId)]);
+
+// ───────── Payments ─────────
+// A customer-submitted transfer slip. Becomes money (bookings.paid_amount) only when an admin confirms it.
+export const payments = board.table('payments', {
+  id: serial('id').primaryKey(),
+  bookingId: text('booking_id').notNull().references(() => bookings.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),                         // deposit | balance
+  method: text('method').notNull(),                     // bank | promptpay
+  amount: integer('amount').notNull(),                  // what the customer says they paid
+  slipKey: text('slip_key').notNull(),                  // private storage key (never served by /media)
+  status: text('status').notNull().default('pending'),  // pending | confirmed | rejected
+  note: text('note').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+}, (t) => [index('payments_booking_idx').on(t.bookingId), index('payments_status_idx').on(t.status, t.createdAt)]);
 
 // ───────── Reviews ─────────
 // One review per completed booking, written by the booking's owner; shown publicly only after admin approval.

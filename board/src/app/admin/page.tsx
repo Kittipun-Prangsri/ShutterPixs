@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { bookings, packages, organizers, imageReports, albums, reviews } from '@/db/schema';
+import { payments, bookings, packages, organizers, imageReports, albums, reviews } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { daysInMonth, monthLabel, todayTH } from '@/lib/dates';
 import { baht } from '@/lib/format';
@@ -12,13 +12,14 @@ export const dynamic = 'force-dynamic';
 export default async function Admin() {
   const me = await currentUser();
   if (me?.role !== 'admin') notFound();
-  const [[b], [o], [r], [rv], [g], [pk]] = await Promise.all([
+  const [[b], [o], [r], [rv], [g], [pk], [sl]] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(eq(bookings.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(organizers).where(eq(organizers.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(imageReports).where(eq(imageReports.status, 'open')),
     db.select({ n: sql<number>`count(*)::int` }).from(reviews).where(eq(reviews.status, 'pending')),
     db.select({ n: sql<number>`count(*)::int` }).from(albums).where(sql`(board.albums.status = 'pending' or (board.albums.status = 'approved' and exists (select 1 from board.images i where i.album_id = board.albums.id and i.status = 'pending')))`),
     db.select({ n: sql<number>`count(*)::int` }).from(packages).where(eq(packages.active, true)),
+    db.select({ n: sql<number>`count(distinct ${payments.bookingId})::int` }).from(payments).where(eq(payments.status, 'pending')),
   ]);
   const today = todayTH(), ym = today.slice(0, 7);
   const [[m], upcoming] = await Promise.all([
@@ -33,6 +34,8 @@ export default async function Admin() {
     { href: '/gallery/review', title: 'ตรวจอัลบั้มแกลเลอรี', desc: 'อัลบั้มรออนุมัติ · ซ่อน', n: g.n },
     { href: '/admin/reports', title: 'รายงานรูปภาพ', desc: 'คำขอแจ้งลบรูป', n: r.n },
     { href: '/admin/reviews', title: 'ตรวจรีวิว', desc: 'รีวิวรออนุมัติ', n: rv.n },
+    { href: '/booking/admin?s=slips', title: 'ตรวจสลิปโอน', desc: 'สลิปรอยืนยัน', n: sl.n },
+    { href: '/admin/payment', title: 'วิธีชำระเงิน', desc: 'บัญชี · พร้อมเพย์ · % มัดจำ', n: 0 },
     { href: '/admin/pricing', title: 'แก้ไขราคา', desc: 'แพ็กเกจที่เปิดขาย · ค่าเดินทาง · บริการเสริม', n: pk.n },
   ];
   return (

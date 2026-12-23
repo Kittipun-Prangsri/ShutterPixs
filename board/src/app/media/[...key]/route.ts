@@ -1,8 +1,8 @@
-import { get, isValidKey } from '@/lib/storage';
+import { get, isPublicKey } from '@/lib/storage';
 
 export async function GET(_: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const key = (await params).key.join('/');
-  if (!isValidKey(key)) return new Response('Not found', { status: 404 });
+  if (!isPublicKey(key)) return new Response('Not found', { status: 404 });
   try {
     const data = await get(key);
     return new Response(new Uint8Array(data), { headers: {

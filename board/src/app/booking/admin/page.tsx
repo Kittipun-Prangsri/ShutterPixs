@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { and, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { bookings, packages } from '@/db/schema';
+import { bookings, packages, payments } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { baht } from '@/lib/format';
 import { setBookingStatus, setBookingPaid, blockDate, unblockDate } from '../../actions';
@@ -11,26 +11,32 @@ import { asc, gte } from 'drizzle-orm';
 import { todayTH } from '@/lib/dates';
 import { cleanQ } from '@/lib/cleanq';
 import { Form, Field } from '@/components/Form';
+import { decidePayment, setDepositAmount } from '../../payment-actions';
+import { getPaymentConfig, depositFor } from '@/lib/site-settings';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'จัดการคิวจอง', robots: { index: false } };
 const STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'] as const;
 const STATUS_TH = { pending: 'รอยืนยัน', confirmed: 'ยืนยันแล้ว', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก' } as const;
-const TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['upcoming', 'งานที่กำลังจะถึง']] as const;
+const TABS = [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน'], ['slips', 'รอตรวจสลิป'], ['upcoming', 'งานที่กำลังจะถึง']] as const;
+const PAY_TH = { pending: 'รอตรวจ', confirmed: 'ยืนยันแล้ว', rejected: 'ไม่ผ่าน' } as const;
 
 export default async function BookingAdmin({ searchParams }: { searchParams: Promise<{ s?: string; q?: string }> }) {
   const me = await currentUser();
   if (me?.role !== 'admin') notFound(); // hide the page's existence from everyone else
   const sp = await searchParams;
-  const tab = TABS.some(([k]) => k === sp.s) ? (sp.s as 'all' | 'pending' | 'upcoming') : 'all';
+  const tab = TABS.some(([k]) => k === sp.s) ? (sp.s as 'all' | 'pending' | 'slips' | 'upcoming') : 'all';
   const q = cleanQ(sp.q, 60);
   const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
   const conds: SQL[] = [];
   if (tab === 'pending') conds.push(eq(bookings.status, 'pending'));
+  if (tab === 'slips') conds.push(sql`exists (select 1 from board.payments p where p.booking_id = ${bookings.id} and p.status = 'pending')`);
   if (tab === 'upcoming') conds.push(inArray(bookings.status, ['pending', 'confirmed']), gte(bookings.eventDate, todayTH()));
   if (q) conds.push(or(ilike(bookings.id, like), ilike(bookings.customerName, like), ilike(bookings.customerPhone, like))!);
   const rows = await db.select({ b: bookings, pkg: packages.name }).from(bookings).innerJoin(packages, eq(packages.id, bookings.packageId))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(tab === 'upcoming' ? asc(bookings.eventDate) : desc(bookings.createdAt)).limit(200);
+  const [pays, cfg] = await Promise.all([rows.length ? db.select().from(payments).where(inArray(payments.bookingId, rows.map((r) => r.b.id))).orderBy(asc(payments.createdAt)) : Promise.resolve([]), getPaymentConfig()]);
+  const [{ n: slipN }] = await db.select({ n: sql<number>`count(distinct ${payments.bookingId})::int` }).from(payments).where(eq(payments.status, 'pending'));
   const counts = Object.fromEntries((await db.select({ s: bookings.status, n: sql<number>`count(*)::int` }).from(bookings).groupBy(bookings.status)).map((r) => [r.s, r.n])) as Record<string, number>;
   const blocks = await db.select().from(bookingBlocks).where(gte(bookingBlocks.date, todayTH())).orderBy(asc(bookingBlocks.date));
   return (
@@ -51,7 +57,7 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/booking/admin?s=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
             className={`rounded-full px-3 py-1.5 text-sm font-semibold ${tab === k ? 'bg-brand text-on-brand' : 'bg-surface2 text-muted hover:text-ink'}`}>
-            {label}{k === 'pending' && counts.pending ? ` (${counts.pending})` : ''}</Link>
+            {label}{k === 'pending' && counts.pending ? ` (${counts.pending})` : ''}{k === 'slips' && slipN ? ` (${slipN})` : ''}</Link>
         ))}
         <form className="ml-auto flex gap-2"><input type="hidden" name="s" value={tab} />
           <input name="q" defaultValue={q} placeholder="ค้นหารหัส / ชื่อ / เบอร์" maxLength={60} className="input !py-1.5 text-sm" />
@@ -72,7 +78,21 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
                   <Form action={setBookingPaid} submit="บันทึก" className="mt-1 flex items-center gap-1">
                     <input type="hidden" name="id" value={b.id} />
                     <input name="paid" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.paidAmount} aria-label="ยอดที่รับแล้ว" className="input !w-24 !py-1 text-xs" />
-                  </Form></td>
+                  </Form>
+                  <form action={setDepositAmount} className="mt-2 flex items-center gap-1 text-xs text-muted"><input type="hidden" name="id" value={b.id} />มัดจำ
+                    <input name="deposit" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.depositAmount ?? depositFor(b.totalPrice, cfg.depositPercent)} aria-label="ยอดมัดจำ" className="input !w-24 !py-1 text-xs" />
+                    <button className="rounded-full bg-surface2 px-2 py-1 font-semibold hover:text-ink">ตั้ง</button></form>
+                  {pays.filter((x) => x.bookingId === b.id).map((x) => (
+                    <div key={x.id} className="mt-2 rounded-xl border border-line p-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-2"><b>{baht(x.amount)}</b><span className="text-muted">{x.kind === 'deposit' ? 'มัดจำ' : 'ส่วนที่เหลือ'} · {x.method === 'promptpay' ? 'พร้อมเพย์' : 'โอนบัญชี'}</span>
+                        <span className={`font-semibold ${x.status === 'confirmed' ? 'text-ok' : x.status === 'rejected' ? 'text-bad' : 'text-warn'}`}>{PAY_TH[x.status as keyof typeof PAY_TH] ?? x.status}</span>
+                        <a href={`/booking/slip/${x.id}`} target="_blank" rel="noopener" className="text-brand underline">ดูสลิป</a></div>
+                      {x.status === 'pending' && (
+                        <form action={decidePayment} className="mt-1 flex flex-wrap items-center gap-1"><input type="hidden" name="id" value={x.id} />
+                          <input name="note" maxLength={200} placeholder="หมายเหตุ (ถ้าไม่ผ่าน)" aria-label="หมายเหตุ" className="input !w-40 !py-1 text-xs" />
+                          <button name="decision" value="confirmed" className="rounded-full bg-brand px-2.5 py-1 font-semibold text-on-brand">ยืนยันยอด</button>
+                          <button name="decision" value="rejected" className="rounded-full bg-surface2 px-2.5 py-1 font-semibold text-muted hover:text-bad">ไม่ผ่าน</button></form>)}
+                    </div>))}</td>
                 <td className="p-3"><div className="flex flex-wrap gap-1">{STATUSES.map((s) => (
                   <form key={s} action={setBookingStatus.bind(null, b.id, s)}><button className={`rounded-full px-2.5 py-1 text-xs font-semibold ${b.status === s ? 'bg-brand text-on-brand' : 'bg-surface2 text-muted hover:text-ink'}`}>{STATUS_TH[s]}</button></form>
                 ))}</div></td>

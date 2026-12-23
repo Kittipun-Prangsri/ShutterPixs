@@ -45,3 +45,20 @@ export async function pricedGroups(): Promise<Group[]> {
     })).filter((g) => g.pkgs.length > 0);
   } catch { return GROUPS; }
 }
+
+/** How customers pay. Bank/PromptPay details are business data typed in by the admin (never in git). */
+export const paymentSchema = z.object({
+  depositPercent: z.number().int().min(1).max(100),
+  banks: z.array(z.object({ bank: z.string().trim().min(1).max(40), number: z.string().trim().regex(/^[0-9][0-9\- ]{4,29}$/), name: z.string().trim().min(1).max(80) })).max(3),
+  promptpayId: z.string().regex(/^(\d{10}|\d{13}|\d{15})?$/),
+  promptpayName: z.string().trim().max(80),
+});
+export type PaymentConfig = z.infer<typeof paymentSchema>;
+export const PAYMENT_DEFAULT: PaymentConfig = { depositPercent: 30, banks: [], promptpayId: '', promptpayName: '' };
+export async function getPaymentConfig(): Promise<PaymentConfig> {
+  const raw = await getSetting('payment');
+  if (raw) { try { return paymentSchema.parse(JSON.parse(raw)); } catch { /* corrupt → defaults */ } }
+  return PAYMENT_DEFAULT;
+}
+/** Deposit rounded UP to the next 100 baht (a clean number for the customer), never above the total. */
+export const depositFor = (total: number, percent: number) => Math.min(total, Math.ceil((total * percent) / 100 / 100) * 100);

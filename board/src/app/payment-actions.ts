@@ -1,0 +1,99 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { bookings, payments } from '@/db/schema';
+import { currentUser } from '@/lib/auth';
+import { fstr } from '@/lib/cleanq';
+import { rateLimit } from '@/lib/rate';
+import { notifyAdmins } from '@/lib/notify';
+import { pushAdmin } from '@/lib/line';
+import { payToken, validPayToken } from '@/lib/paytoken';
+import { MAX_SLIP_BYTES, bookingMoney, storeSlip } from '@/lib/payments';
+import { paymentSchema, setSetting } from '@/lib/site-settings';
+import { canPay } from '@/lib/payaccess';
+import type { FormState } from './actions';
+
+const digits = (s: string) => s.replace(/\D/g, '');
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
+const ipOf = async () => (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+const isAdmin = async () => (await currentUser())?.role === 'admin';
+
+/** Guest re-entry to the pay page: booking id + phone (same proof as the status page) → fresh pay token. */
+export async function openPayment(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`payopen:${await ipOf()}`, 10, 10 * 60_000)) return { error: 'ลองถี่เกินไป ลองใหม่ใน 10 นาที' };
+  const id = fstr(fd.get('id') ?? '').trim().toUpperCase().slice(0, 30), phone = digits(fstr(fd.get('phone') ?? ''));
+  const [b] = id ? await db.select({ phone: bookings.customerPhone }).from(bookings).where(eq(bookings.id, id)).limit(1) : [];
+  if (!b || phone.length < 9 || digits(b.phone) !== phone) return { error: 'ไม่พบรายการ ตรวจสอบรหัสจองและเบอร์โทรอีกครั้ง' };
+  redirect(`/booking/pay?id=${id}&t=${await payToken(id)}`);
+}
+
+export async function submitSlip(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`slip:${await ipOf()}`, 8, 60 * 60_000)) return { error: 'ส่งถี่เกินไป ลองใหม่ภายหลัง' };
+  const id = fstr(fd.get('id') ?? '').trim().toUpperCase().slice(0, 30), token = fstr(fd.get('t') ?? '');
+  if (!(await canPay(id, token))) return { error: 'ลิงก์หมดอายุ กรุณาเปิดหน้าชำระเงินใหม่จากรหัสจอง' };
+  const m = await bookingMoney(id);
+  if (!m) return { error: 'ไม่พบการจอง' };
+  if (m.booking.status === 'cancelled') return { error: 'การจองนี้ถูกยกเลิกแล้ว' };
+  if (m.remaining <= 0) return { error: 'ชำระครบแล้ว ไม่ต้องส่งสลิปเพิ่ม' };
+  const method = fstr(fd.get('method') ?? '');
+  if (!['bank', 'promptpay'].includes(method)) return { error: 'เลือกวิธีชำระเงิน' };
+  const amount = Number(fstr(fd.get('amount') ?? '').replace(/,/g, ''));
+  if (!Number.isInteger(amount) || amount < 1) return { error: 'กรอกยอดที่โอน (บาท)' };
+  if (amount > m.remaining) return { error: `ยอดเกินยอดคงเหลือ (${m.remaining.toLocaleString('th-TH')} บาท)` };
+  if (m.payments.filter((p) => p.status === 'pending').length >= 5) return { error: 'มีสลิปรอตรวจหลายรายการแล้ว กรุณารอแอดมินตรวจสอบ' };
+  const file = fd.get('slip');
+  if (!(file instanceof File) || file.size === 0) return { error: 'แนบรูปสลิปโอนเงิน' };
+  if (file.size > MAX_SLIP_BYTES) return { error: 'ไฟล์ใหญ่เกิน 10 MB' };
+  let key: string;
+  try { key = await storeSlip(Buffer.from(await file.arrayBuffer())); } catch (e) { return { error: e instanceof Error && e.message.startsWith('รองรับ') ? e.message : 'อ่านรูปไม่ได้ ลองแนบรูปสลิปอีกครั้ง' }; }
+  await db.insert(payments).values({ bookingId: id, kind: m.kindNow, method, amount, slipKey: key });
+  const b = m.booking, kindTh = m.kindNow === 'deposit' ? 'มัดจำ' : 'ส่วนที่เหลือ';
+  await notifyAdmins('payment-new', `แจ้งโอน${kindTh} ฿${amount.toLocaleString('th-TH')} ${b.customerName} (${id}) รอตรวจสลิป`, `/booking/admin#${id}`).catch(() => {});
+  await pushAdmin(`💰 แจ้งโอน${kindTh}\nรหัส: ${id}\nยอดที่แจ้ง: ฿${amount.toLocaleString('th-TH')} (${method === 'promptpay' ? 'พร้อมเพย์' : 'โอนบัญชี'})\nลูกค้า: ${b.customerName} · ${b.customerPhone}\nงานวันที่: ${b.eventDate}\nตรวจสลิปและยืนยัน: ${SITE}/booking/admin#${id}`);
+  revalidatePath('/booking/pay'); revalidatePath('/booking/admin');
+  return { ok: 'ส่งสลิปแล้ว รอแอดมินตรวจสอบและยืนยัน' };
+}
+
+/** Admin decision on one slip. Confirming adds the amount to paid_amount exactly once (guarded by status = 'pending'). */
+export async function decidePayment(fd: FormData) {
+  if (!(await isAdmin())) return;
+  const id = Number(fd.get('id')), decision = fstr(fd.get('decision') ?? ''), note = fstr(fd.get('note') ?? '').trim().slice(0, 200);
+  if (!Number.isInteger(id) || !['confirmed', 'rejected'].includes(decision)) return;
+  await db.transaction(async (tx) => {
+    const done = await tx.update(payments).set({ status: decision, note, decidedAt: new Date() }).where(and(eq(payments.id, id), eq(payments.status, 'pending'))).returning();
+    const p = done[0]; if (!p || decision !== 'confirmed') return;
+    await tx.update(bookings).set({ paidAmount: sql`least(${bookings.totalPrice}, ${bookings.paidAmount} + ${p.amount})` }).where(eq(bookings.id, p.bookingId));
+    const [b] = await tx.select({ s: bookings.status, paid: bookings.paidAmount, dep: bookings.depositAmount }).from(bookings).where(eq(bookings.id, p.bookingId)).limit(1);
+    if (b && b.s === 'pending' && p.kind === 'deposit' && b.paid >= (b.dep ?? 1)) await tx.update(bookings).set({ status: 'confirmed' }).where(eq(bookings.id, p.bookingId));
+  });
+  revalidatePath('/booking/admin'); revalidatePath('/booking/pay'); revalidatePath('/admin');
+}
+
+export async function setDepositAmount(fd: FormData) {
+  if (!(await isAdmin())) return;
+  const id = fstr(fd.get('id') ?? '').slice(0, 30), v = Number(fstr(fd.get('deposit') ?? '').replace(/,/g, ''));
+  if (!Number.isInteger(v) || v < 0 || v > 1_000_000) return;
+  await db.update(bookings).set({ depositAmount: sql`least(${v}, ${bookings.totalPrice})` }).where(eq(bookings.id, id));
+  revalidatePath('/booking/admin'); revalidatePath('/booking/pay');
+}
+
+/** Payment settings (deposit %, bank accounts, PromptPay). */
+export async function savePaymentConfig(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: 'ไม่มีสิทธิ์' };
+  const banks: { bank: string; number: string; name: string }[] = [];
+  for (let i = 1; i <= 3; i++) {
+    const bank = fstr(fd.get(`bank${i}`) ?? '').trim(), number = fstr(fd.get(`number${i}`) ?? '').trim(), name = fstr(fd.get(`name${i}`) ?? '').trim();
+    if (!bank && !number && !name) continue;
+    if (!bank || !number || !name) return { error: `บัญชีที่ ${i}: กรอกให้ครบทั้งธนาคาร เลขบัญชี และชื่อบัญชี หรือเว้นว่างทั้งแถว` };
+    banks.push({ bank, number, name });
+  }
+  const parsed = paymentSchema.safeParse({ depositPercent: Number(fd.get('depositPercent')), banks, promptpayId: digits(fstr(fd.get('promptpayId') ?? '')), promptpayName: fstr(fd.get('promptpayName') ?? '') });
+  if (!parsed.success) return { error: 'ตรวจสอบข้อมูล: มัดจำ 1 – 100%, เลขบัญชีเป็นตัวเลข, พร้อมเพย์เป็นเบอร์มือถือ 10 หลัก หรือเลขบัตร/นิติบุคคล 13 หลัก หรือ e-wallet 15 หลัก' };
+  if (!parsed.data.banks.length && !parsed.data.promptpayId) return { error: 'ตั้งอย่างน้อยหนึ่งวิธีชำระ: บัญชีธนาคารหรือพร้อมเพย์' };
+  await setSetting('payment', JSON.stringify(parsed.data));
+  revalidatePath('/admin/payment'); revalidatePath('/booking/pay'); revalidatePath('/booking/success');
+  return { ok: 'บันทึกวิธีชำระเงินแล้ว' };
+}
