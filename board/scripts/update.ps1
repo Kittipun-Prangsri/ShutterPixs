@@ -4,6 +4,7 @@
 # Stops at the FIRST failing step. Messages are ASCII on purpose (PowerShell 5 mis-reads UTF-8 files without a BOM).
 param(
   [string]$Url = "https://board.shutterpixsgallery.site",
+  [string]$Pm2Name = "shutterpixs-board",   # name shown by "pm2 list"
   [switch]$Yes,            # skip the "did you back up the database?" prompt
   [switch]$SkipEnvCheck    # skip the NEXT_PUBLIC_SITE_URL check
 )
@@ -40,9 +41,9 @@ Step "build"           { npm run build }
 
 # --- restart ---
 $usesPm2 = $false
-try { npx pm2 describe board *> $null; if ($LASTEXITCODE -eq 0) { $usesPm2 = $true } } catch { $usesPm2 = $false }
+try { npx pm2 describe $Pm2Name *> $null; if ($LASTEXITCODE -eq 0) { $usesPm2 = $true } } catch { $usesPm2 = $false }
 if ($usesPm2) {
-  Step "restart (pm2)" { npx pm2 restart board }
+  Step "restart (pm2)" { npx pm2 restart $Pm2Name --update-env }
   Write-Host "Waiting for the server to come up..."
   Start-Sleep -Seconds 8
   Step "smoke test"    { npm run smoke -- $Url }
@@ -50,7 +51,7 @@ if ($usesPm2) {
   Write-Host "Update finished." -ForegroundColor Green
 } else {
   Write-Host ""
-  Write-Host "Build finished. pm2 process 'board' was not found, so restart the server yourself:" -ForegroundColor Yellow
+  Write-Host "Build finished. pm2 process '$Pm2Name' was not found, so restart the server yourself:" -ForegroundColor Yellow
   Write-Host "  1) In the window running the old server press Ctrl+C"
   Write-Host "  2) npm run start:tunnel"
   Write-Host "  3) In a NEW window:  npm run smoke -- $Url"

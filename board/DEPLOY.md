@@ -16,7 +16,7 @@ npm run db:seed      # หมวดหมู่ + แพ็กเกจตัว
 npm run build
 npm run start:tunnel          # http://127.0.0.1:3000
 ```
-รันค้างไว้ถาวรด้วย pm2: `npx pm2 start npm --name board -- run start:tunnel && npx pm2 save`
+รันค้างไว้ถาวรด้วย pm2: `npx pm2 start npm --name shutterpixs-board -- run start:tunnel && npx pm2 save`
 
 ## 2.1) อัปเดตเวอร์ชันใหม่ (ทำทุกครั้งที่มีฟีเจอร์ใหม่)
 **ทางลัด (ยังไม่ได้ทดสอบบน Windows จริง — ครั้งแรกให้ดูผลทีละขั้น):**
@@ -39,7 +39,7 @@ npm run start:tunnel
 - `db:migrate` ทำซ้ำได้ปลอดภัย รันเฉพาะ migration ที่ยังไม่เคยรัน
 - `db:seed` ซิงก์เรทราคา 15 แพ็กเกจเข้า DB (ทำซ้ำได้ ไม่ซ้ำรายการ)
 - ถ้าเปิดหน้าไหนแล้วขึ้น 404 หลังอัปเดต แปลว่ายังรัน build เก่าอยู่ ต้อง `npm run build` แล้วเริ่มเซิร์ฟเวอร์ใหม่
-- ถ้าใช้ pm2: `npx pm2 restart board` หลัง build
+- ถ้าใช้ pm2: `npx pm2 restart shutterpixs-board --update-env` หลัง build (ชื่อดูจาก `pm2 list`; สคริปต์ update.ps1 ใช้ชื่อนี้เป็นค่าเริ่มต้น เปลี่ยนด้วย `-Pm2Name`)
 
 ## 2.1.1) เปลี่ยนเซิร์ฟเวอร์ตัวเก่าเป็นตัวใหม่อย่างปลอดภัย
 ถ้า build แล้วแต่หน้าเว็บยังเป็นเวอร์ชันเก่า (เช่น sitemap ยังขึ้น `localhost`) แปลว่าโปรเซสเก่ายังรับพอร์ต 3000 อยู่ ใช้ (ยังไม่ได้ทดสอบบน Windows จริง):
