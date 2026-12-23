@@ -18,7 +18,7 @@ export function PrintButton() {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={print} className="btn btn-primary">พิมพ์ / บันทึกเป็น PDF</button>
+        <button type="button" onClick={print} className="btn btn-ghost">พิมพ์</button>
         {mobile && <button type="button" onClick={copy} className="btn btn-ghost">คัดลอกลิงก์</button>}
         {mobile && canShare && <button type="button" onClick={() => navigator.share({ title: document.title, url: location.href }).catch(() => {})} className="btn btn-ghost">แชร์</button>}
       </div>

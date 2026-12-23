@@ -5,7 +5,7 @@ if (process.env.NODE_ENV === 'production' && !/^https?:\/\//.test(process.env.NE
   console.warn('\n⚠️  NEXT_PUBLIC_SITE_URL is not set (e.g. https://board.shutterpixsgallery.site). Sitemap, robots.txt and link previews will use http://localhost:3000. Set it in .env.local and rebuild.\n');
 }
 const config: NextConfig = {
-  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'sharp'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'sharp', 'puppeteer-core'],
   experimental: { serverActions: { bodySizeLimit: '60mb' } }, // multi-photo uploads
 };
 export default config;

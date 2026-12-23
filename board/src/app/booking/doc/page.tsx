@@ -34,7 +34,7 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
   const scope = [...(spkg?.bullets ?? []), ...(grp?.includes ?? [])];
   const extraTerms = (grp?.terms ?? []).filter((x) => !/มัดจำ|ชำระ|ค่าเดินทาง/.test(x));
   const paid = b.paidAmount, depositPaid = paid > 0, after = Math.max(0, b.totalPrice - (depositPaid ? paid : m.deposit));
-  const status = b.status === 'cancelled' ? 'ยกเลิก' : m.remaining <= 0 ? 'ชำระครบแล้ว' : depositPaid ? 'มัดจำแล้ว' : 'รอมัดจำ (ลงคิวงาน)';
+  const status = b.status === 'cancelled' ? 'ยกเลิก' : m.remaining <= 0 ? 'ชำระครบแล้ว' : depositPaid ? 'ชำระแล้วบางส่วน' : m.pendingTotal > 0 ? 'แจ้งโอนแล้ว รอตรวจสอบสลิป' : 'รอมัดจำ (ลงคิวงาน)';
   const contact = [site.phone && `โทร: ${site.phone}`, site.line && `LINE: ${site.line}`].filter(Boolean).join(' | ');
   const title = type === 'quote' ? ['ใบเสนอราคา / ใบแจ้งยอดมัดจำ', 'Quotation / Deposit Invoice'] : ['ใบจอง / ใบยืนยันการจอง', 'Booking Confirmation'];
   const docNo = type === 'quote' ? q?.no ?? '' : b.id, docDate = type === 'quote' ? q?.date ?? todayTH() : b.createdAt.toISOString().slice(0, 10);
@@ -42,8 +42,8 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
   const back = `/booking/pay?id=${id}${t ? `&t=${encodeURIComponent(t)}` : ''}`;
   return (
     <div className="space-y-4">
-      <div className="no-print flex flex-wrap items-center gap-3"><Link href={back} className="btn btn-ghost">← กลับหน้าชำระเงิน</Link><PrintButton />
-        <p className="text-xs text-muted">กดพิมพ์ แล้วเลือก &quot;บันทึกเป็น PDF&quot; เพื่อเก็บหรือส่งต่อ</p></div>
+      <div className="no-print flex flex-wrap items-center gap-3"><Link href={back} className="btn btn-ghost">← กลับหน้าชำระเงิน</Link><a href={`/booking/doc/pdf?id=${id}&type=${type}${t ? `&t=${encodeURIComponent(t)}` : ''}`} className="btn btn-primary">ดาวน์โหลด PDF</a><PrintButton />
+        <p className="text-xs text-muted">ดาวน์โหลดเป็นไฟล์ PDF เพื่อเก็บหรือส่งต่อ (หรือกดพิมพ์แล้วเลือกบันทึกเป็น PDF)</p></div>
 
       <article className="doc mx-auto w-full max-w-[210mm] bg-white p-6 text-[13px] leading-relaxed text-neutral-900 shadow-sm sm:p-10">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 pb-3" style={{ borderColor: '#1d4a52' }}>
@@ -70,10 +70,12 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
         <div className="border border-t-0 border-neutral-300">
           <div className="flex justify-between gap-3 p-2 font-bold"><span>รวมเป็นเงินทั้งสิ้น (Total):</span><span>{money(b.totalPrice)}</span></div>
           {depositPaid
-            ? <div className="flex justify-between gap-3 p-2 font-bold"><span>หักเงินมัดจำเพื่อล็อกคิวงาน (Deposit Paid):</span><span>-{money(paid)}</span></div>
+            ? <div className="flex justify-between gap-3 p-2 font-bold"><span>{paid === m.deposit ? 'หักเงินมัดจำเพื่อล็อกคิวงาน (Deposit Paid):' : 'หักยอดที่ชำระและยืนยันแล้ว (Paid):'}</span><span>-{money(paid)}</span></div>
             : <div className="flex justify-between gap-3 p-2 font-bold"><span>มัดจำเพื่อล็อกคิวงาน (Deposit Due):</span><span>{money(m.deposit)}</span></div>}
+          {m.pendingTotal > 0 && <div className="flex justify-between gap-3 p-2"><span>แจ้งโอนแล้ว รอตรวจสอบสลิป (Reported, pending):</span><span>{money(m.pendingTotal)}</span></div>}
           <div className="docbar flex justify-between gap-3 p-2 font-bold"><span>{depositPaid ? 'ยอดคงเหลือชำระในวันงาน (Remaining Balance):' : 'ยอดคงเหลือหลังชำระมัดจำ (Balance after deposit):'}</span><span>{money(after)}</span></div>
           <p className="p-2 text-center italic">ยอดคงเหลือ (ตัวอักษร): {bahtText(after)}</p>
+          {m.pendingTotal > 0 && <p className="px-2 pb-2 text-center text-xs text-neutral-600">* ยอดคงเหลือคำนวณจากยอดที่ทีมงานยืนยันแล้วเท่านั้น และจะปรับเมื่อตรวจสอบสลิปที่แจ้งโอนเรียบร้อย</p>}
         </div>
 
         {type === 'quote' && scope.length > 0 && (
@@ -82,8 +84,10 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
 
         <section className="mt-4 rounded border border-neutral-300 p-3"><h2 className="docbar mb-1 font-bold">เงื่อนไขการชำระเงินและข้อตกลง (TERMS OF PAYMENT)</h2>
           <ol className="list-decimal space-y-0.5 pl-5">
-            <li>ชำระเงินมัดจำเพื่อล็อกคิววันงาน จำนวน {money(m.deposit)} บาท ณ วันที่ตกลงว่าจ้าง</li>
-            <li>ยอดคงเหลือ จำนวน {money(Math.max(0, b.totalPrice - m.deposit))} บาท ชำระในวันงานหลังเสร็จสิ้นภารกิจ</li>
+            {depositPaid
+              ? <li>ได้รับชำระและยืนยันแล้ว จำนวน {money(paid)} บาท (มัดจำเพื่อล็อกคิววันงาน {money(m.deposit)} บาท)</li>
+              : <li>ชำระเงินมัดจำเพื่อล็อกคิววันงาน จำนวน {money(m.deposit)} บาท ณ วันที่ตกลงว่าจ้าง</li>}
+            <li>ยอดคงเหลือ จำนวน {money(after)} บาท ชำระในวันงานหลังเสร็จสิ้นภารกิจ</li>
             {(cfg.banks.length > 0 || cfg.promptpayId) && <li>การชำระเงิน: {[...cfg.banks.map((a) => `โอนผ่านบัญชี${a.bank} เลขที่บัญชี ${a.number} ชื่อบัญชี ${a.name}`), cfg.promptpayId ? `พร้อมเพย์${cfg.promptpayName ? ` ชื่อบัญชี ${cfg.promptpayName}` : ''}` : ''].filter(Boolean).join(' หรือ ')}</li>}
             <li>กรุณาส่งหลักฐานการโอนเงิน (สลิป) ผ่านหน้าชำระเงินของการจองนี้{site.line ? ` หรือทาง LINE` : ''}{site.phone ? ` หรือโทร ${site.phone}` : ''} เพื่อยืนยันคิวงาน</li>
             {type === 'quote' && extraTerms.map((x) => <li key={x}>{x}</li>)}
