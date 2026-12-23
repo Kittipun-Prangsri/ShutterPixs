@@ -47,3 +47,39 @@ export function queueFlex(dates: { iso: string; label: string }[], site: string)
     ] },
   };
 }
+
+// ---- Studio-owner alerts (push to LINE_ADMIN_USER_ID) ----
+const thDate = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); };
+const row = (k: string, v: string, bold = false): Flex => ({ type: 'box', layout: 'baseline', spacing: 'sm', contents: [
+  { type: 'text', text: k, size: 'sm', color: MUTED, flex: 2 }, { type: 'text', text: cut(v || '–', 120), size: 'sm', wrap: true, flex: 5, weight: bold ? 'bold' : 'regular' }] });
+const tel = (phone: string) => { const d = phone.replace(/[^\d+]/g, ''); return d.length >= 8 ? uri('📞 โทรหาลูกค้า', `tel:${d}`) : null; };
+const alertCard = (emoji: string, title: string, sub: string, hero: Flex[], rows: Flex[], footer: Flex[]): Flex => ({
+  type: 'bubble', size: 'mega',
+  header: { type: 'box', layout: 'vertical', backgroundColor: BRAND, paddingAll: 'lg', spacing: 'xs', contents: [
+    { type: 'text', text: `${emoji} ${title}`, color: '#ffffff', weight: 'bold', size: 'lg' }, { type: 'text', text: sub, color: '#d8e6e8', size: 'xs' }] },
+  body: { type: 'box', layout: 'vertical', spacing: 'md', contents: [...hero, { type: 'separator' }, { type: 'box', layout: 'vertical', spacing: 'sm', contents: rows }] },
+  footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: footer },
+});
+
+export type NewBooking = { id: string; pkg: string; price: number; deposit: number; date: string; name: string; phone: string; lineId?: string | null; details?: string };
+export function newBookingFlex(b: NewBooking, site: string): Flex | null {
+  const base_ = base(site); if (!base_) return null;
+  const call = tel(b.phone);
+  return alertCard('📸', 'คำขอจองใหม่', b.id,
+    [{ type: 'text', text: cut(b.pkg, 60), weight: 'bold', size: 'md', wrap: true, color: BRAND },
+      { type: 'box', layout: 'horizontal', contents: [
+        { type: 'text', text: baht(b.price), weight: 'bold', size: 'xl', color: ACCENT, flex: 3 },
+        { type: 'text', text: `มัดจำ ${baht(b.deposit)}`, size: 'xs', color: MUTED, align: 'end', gravity: 'bottom', flex: 3 }] }],
+    [row('วันงาน', thDate(b.date), true), row('ลูกค้า', b.name), row('โทร', b.phone), ...(b.lineId ? [row('LINE', b.lineId)] : []), ...(b.details ? [row('รายละเอียด', cut(b.details, 160))] : [])],
+    [uri('เปิดดูและยืนยันการจอง', `${base_}/booking/admin#${b.id}`, true), ...(call ? [call] : [])]);
+}
+
+export type SlipAlert = { id: string; kind: 'deposit' | 'balance'; amount: number; method: 'promptpay' | 'bank'; name: string; phone: string; date: string; pkg?: string };
+export function slipFlex(s: SlipAlert, site: string): Flex | null {
+  const base_ = base(site); if (!base_) return null;
+  const call = tel(s.phone), kindTh = s.kind === 'deposit' ? 'มัดจำ' : 'ส่วนที่เหลือ';
+  return alertCard('💰', `แจ้งโอน${kindTh}`, s.id,
+    [{ type: 'text', text: baht(s.amount), weight: 'bold', size: '3xl', color: ACCENT }, { type: 'text', text: s.method === 'promptpay' ? 'โอนผ่านพร้อมเพย์ · รอตรวจสลิป' : 'โอนเข้าบัญชี · รอตรวจสลิป', size: 'xs', color: MUTED }],
+    [...(s.pkg ? [row('แพ็กเกจ', s.pkg)] : []), row('วันงาน', thDate(s.date), true), row('ลูกค้า', s.name), row('โทร', s.phone)],
+    [uri('ตรวจสลิปและยืนยัน', `${base_}/booking/admin#${s.id}`, true), ...(call ? [call] : [])]);
+}

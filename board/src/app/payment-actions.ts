@@ -10,6 +10,7 @@ import { fstr } from '@/lib/cleanq';
 import { rateLimit } from '@/lib/rate';
 import { notifyAdmins } from '@/lib/notify';
 import { pushAdmin } from '@/lib/line';
+import { slipFlex } from '@/lib/lineflex';
 import { payToken, validPayToken } from '@/lib/paytoken';
 import { MAX_SLIP_BYTES, bookingMoney, storeSlip } from '@/lib/payments';
 import { issuerSchema, paymentSchema, setSetting } from '@/lib/site-settings';
@@ -52,7 +53,7 @@ export async function submitSlip(_: FormState, fd: FormData): Promise<FormState>
   await db.insert(payments).values({ bookingId: id, kind: m.kindNow, method, amount, slipKey: key });
   const b = m.booking, kindTh = m.kindNow === 'deposit' ? 'มัดจำ' : 'ส่วนที่เหลือ';
   await notifyAdmins('payment-new', `แจ้งโอน${kindTh} ฿${amount.toLocaleString('th-TH')} ${b.customerName} (${id}) รอตรวจสลิป`, `/booking/admin#${id}`).catch(() => {});
-  await pushAdmin(`💰 แจ้งโอน${kindTh}\nรหัส: ${id}\nยอดที่แจ้ง: ฿${amount.toLocaleString('th-TH')} (${method === 'promptpay' ? 'พร้อมเพย์' : 'โอนบัญชี'})\nลูกค้า: ${b.customerName} · ${b.customerPhone}\nงานวันที่: ${b.eventDate}\nตรวจสลิปและยืนยัน: ${SITE}/booking/admin#${id}`);
+  await pushAdmin(`💰 แจ้งโอน${kindTh}\nรหัส: ${id}\nยอดที่แจ้ง: ฿${amount.toLocaleString('th-TH')} (${method === 'promptpay' ? 'พร้อมเพย์' : 'โอนบัญชี'})\nลูกค้า: ${b.customerName} · ${b.customerPhone}\nงานวันที่: ${b.eventDate}\nตรวจสลิปและยืนยัน: ${SITE}/booking/admin#${id}`, slipFlex({ id, kind: m.kindNow, amount, method: method === 'promptpay' ? 'promptpay' : 'bank', name: b.customerName, phone: b.customerPhone, date: b.eventDate, pkg: m.pkg }, SITE));
   revalidatePath('/booking/pay'); revalidatePath('/booking/admin');
   return { ok: 'ส่งสลิปแล้ว รอแอดมินตรวจสอบและยืนยัน' };
 }

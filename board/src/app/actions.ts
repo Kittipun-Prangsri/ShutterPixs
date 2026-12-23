@@ -29,6 +29,7 @@ const registerSchema = z.object({
 import { safeNext } from '@/lib/next-path';
 import { resolveAlbum } from '@/lib/albums';
 import { notify, notifyAdmins } from '@/lib/notify';
+import { newBookingFlex } from '@/lib/lineflex';
 import { pushAdmin } from '@/lib/line';
 
 export async function register(_: FormState, fd: FormData): Promise<FormState> {
@@ -180,7 +181,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
     if (result === 'ok') {
       // Best effort: a notification failure must never undo a successful booking.
       await notifyAdmins('booking-new', `คำขอจองใหม่ ${pkg.name} วันที่ ${eventDate} โดย ${p.data.customerName}`, `/booking/admin#${id}`).catch(() => {});
-      await pushAdmin(`📸 คำขอจองใหม่ ${id}\nแพ็กเกจ: ${pkg.name} (฿${pkg.price.toLocaleString('th-TH')})\nวันที่: ${eventDate}\nลูกค้า: ${p.data.customerName} · ${p.data.customerPhone}${p.data.customerLineId ? ` · LINE ${p.data.customerLineId}` : ''}${p.data.details ? `\nรายละเอียด: ${p.data.details.slice(0, 300)}` : ''}`);
+      await pushAdmin(`📸 คำขอจองใหม่ ${id}\nแพ็กเกจ: ${pkg.name} (฿${pkg.price.toLocaleString('th-TH')})\nวันที่: ${eventDate}\nลูกค้า: ${p.data.customerName} · ${p.data.customerPhone}${p.data.customerLineId ? ` · LINE ${p.data.customerLineId}` : ''}${p.data.details ? `\nรายละเอียด: ${p.data.details.slice(0, 300)}` : ''}`, newBookingFlex({ id, pkg: pkg.name, price: pkg.price, deposit, date: eventDate, name: p.data.customerName, phone: p.data.customerPhone, lineId: p.data.customerLineId, details: p.data.details }, process.env.NEXT_PUBLIC_SITE_URL || ''));
       redirect(`/booking/success?id=${id}&t=${await payToken(id)}`);
     }
   }

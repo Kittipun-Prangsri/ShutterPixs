@@ -29,9 +29,13 @@ export async function reply(replyToken: string, r: BotReply) {
 export const replyText = (replyToken: string, text: string) => call('/v2/bot/message/reply', { replyToken, messages: [{ type: 'text', text: text.slice(0, 4900) } satisfies Msg] });
 
 /** Push a message to the studio owner (LINE_ADMIN_USER_ID). Best effort: never throws, never blocks a booking. */
-export async function pushAdmin(text: string) {
+export async function pushAdmin(text: string, flex?: Record<string, unknown> | null) {
   const to = process.env.LINE_ADMIN_USER_ID;
   if (!lineEnabled() || !to) return;
+  if (flex) {
+    try { await call('/v2/bot/message/push', { to, messages: [{ type: 'flex', altText: text.replace(/\s+/g, ' ').slice(0, 390), contents: flex }] }); return; }
+    catch (e) { console.error('[line] flex push failed, sending text:', e instanceof Error ? e.message : e); }
+  }
   try { await call('/v2/bot/message/push', { to, messages: [{ type: 'text', text: text.slice(0, 4900) } satisfies Msg] }); }
   catch (e) { console.error('[line] push failed:', e instanceof Error ? e.message : e); }
 }
