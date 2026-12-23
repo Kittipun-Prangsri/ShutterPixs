@@ -71,7 +71,7 @@ export function newBookingFlex(b: NewBooking, site: string): Flex | null {
         { type: 'text', text: baht(b.price), weight: 'bold', size: 'xl', color: ACCENT, flex: 3 },
         { type: 'text', text: `มัดจำ ${baht(b.deposit)}`, size: 'xs', color: MUTED, align: 'end', gravity: 'bottom', flex: 3 }] }],
     [row('วันงาน', thDate(b.date), true), row('ลูกค้า', b.name), row('โทร', b.phone), ...(b.lineId ? [row('LINE', b.lineId)] : []), ...(b.details ? [row('รายละเอียด', cut(b.details, 160))] : [])],
-    [uri('เปิดดูและยืนยันการจอง', `${base_}/booking/admin#${b.id}`, true), ...(call ? [call] : [])]);
+    [uri('เปิดดูการจอง', `${base_}/booking/admin#${b.id}`, true), ...(call ? [call] : [])]);
 }
 
 export type SlipAlert = { id: string; kind: 'deposit' | 'balance'; amount: number; method: 'promptpay' | 'bank'; name: string; phone: string; date: string; pkg?: string };

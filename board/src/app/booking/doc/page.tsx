@@ -17,6 +17,7 @@ export const metadata = { title: 'เอกสารการจอง', robots:
 export const dynamic = 'force-dynamic';
 
 const STATUS_BOOKING = { pending: 'รอยืนยัน', confirmed: 'ยืนยันแล้ว', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก' } as const;
+const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2 });
 const Row = ({ k, v }: { k: string; v: string }) => v ? <div className="flex gap-2"><span className="w-40 shrink-0 text-neutral-600">{k}</span><b className="flex-1">{v}</b></div> : null;
 
 export default async function Doc({ searchParams }: { searchParams: Promise<{ id?: string; t?: string; type?: string }> }) {
@@ -60,20 +61,20 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
           <Row k="รหัสจอง" v={b.id} /></section>
 
         <table className="mt-4 w-full border-collapse border border-neutral-300 text-left">
-          <thead><tr className="docbar"><th className="p-2 text-center">ลำดับ</th><th className="p-2">รายการบริการ (Description)</th><th className="p-2 text-center">จำนวน</th><th className="p-2 text-center">หน่วย</th><th className="p-2 text-right">ราคา/หน่วย</th><th className="p-2 text-right">จำนวนเงิน (บาท)</th></tr></thead>
+          <thead><tr className="docbar"><th className="p-2 text-center">ลำดับ</th><th className="p-2">รายการบริการ (Description)</th><th className="hidden p-2 text-center sm:table-cell print:table-cell">จำนวน</th><th className="hidden p-2 text-center sm:table-cell print:table-cell">หน่วย</th><th className="hidden p-2 text-right sm:table-cell print:table-cell">ราคา/หน่วย</th><th className="p-2 text-right">จำนวนเงิน (บาท)</th></tr></thead>
           <tbody><tr className="align-top"><td className="p-2 text-center">1</td>
             <td className="p-2"><b>{m.pkg}</b>{spkg && <div className="text-neutral-700">{spkg.label} · {spkg.time}{spkg.hours ? ` (${spkg.hours})` : ''}</div>}{b.eventName && <div className="text-neutral-700">{b.eventName}</div>}
               {spkg?.bullets && <ul className="mt-1 list-disc pl-4 text-neutral-700">{spkg.bullets.map((x) => <li key={x}>{x}</li>)}</ul>}</td>
-            <td className="p-2 text-center">1</td><td className="p-2 text-center">แพ็กเกจ</td><td className="p-2 text-right">{b.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td><td className="p-2 text-right font-bold">{b.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr></tbody>
-          <tfoot className="text-right">
-            <tr><td colSpan={5} className="p-2 font-bold">รวมเป็นเงินทั้งสิ้น (Total):</td><td className="p-2 font-bold">{b.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>
-            {depositPaid
-              ? <tr><td colSpan={5} className="p-2 font-bold">หักเงินมัดจำเพื่อล็อกคิวงาน (Deposit Paid):</td><td className="p-2 font-bold">-{paid.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>
-              : <tr><td colSpan={5} className="p-2 font-bold">มัดจำเพื่อล็อกคิวงาน (Deposit Due):</td><td className="p-2 font-bold">{m.deposit.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>}
-            <tr className="docbar"><td colSpan={5} className="p-2 font-bold">{depositPaid ? 'ยอดคงเหลือชำระในวันงาน (Remaining Balance):' : 'ยอดคงเหลือหลังชำระมัดจำ (Balance after deposit):'}</td><td className="p-2 font-bold">{after.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td></tr>
-            <tr><td colSpan={6} className="p-2 text-center italic">ยอดคงเหลือ (ตัวอักษร): {bahtText(after)}</td></tr>
-          </tfoot>
+            <td className="hidden p-2 text-center sm:table-cell print:table-cell">1</td><td className="hidden p-2 text-center sm:table-cell print:table-cell">แพ็กเกจ</td><td className="hidden p-2 text-right sm:table-cell print:table-cell">{money(b.totalPrice)}</td><td className="p-2 text-right font-bold">{money(b.totalPrice)}</td></tr></tbody>
         </table>
+        <div className="border border-t-0 border-neutral-300">
+          <div className="flex justify-between gap-3 p-2 font-bold"><span>รวมเป็นเงินทั้งสิ้น (Total):</span><span>{money(b.totalPrice)}</span></div>
+          {depositPaid
+            ? <div className="flex justify-between gap-3 p-2 font-bold"><span>หักเงินมัดจำเพื่อล็อกคิวงาน (Deposit Paid):</span><span>-{money(paid)}</span></div>
+            : <div className="flex justify-between gap-3 p-2 font-bold"><span>มัดจำเพื่อล็อกคิวงาน (Deposit Due):</span><span>{money(m.deposit)}</span></div>}
+          <div className="docbar flex justify-between gap-3 p-2 font-bold"><span>{depositPaid ? 'ยอดคงเหลือชำระในวันงาน (Remaining Balance):' : 'ยอดคงเหลือหลังชำระมัดจำ (Balance after deposit):'}</span><span>{money(after)}</span></div>
+          <p className="p-2 text-center italic">ยอดคงเหลือ (ตัวอักษร): {bahtText(after)}</p>
+        </div>
 
         {type === 'quote' && scope.length > 0 && (
           <section className="mt-4 rounded border border-neutral-300 p-3"><h2 className="docbar mb-1 font-bold">ขอบเขตงานและการส่งมอบ (SCOPE OF WORK &amp; DELIVERABLES)</h2>
@@ -81,8 +82,8 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
 
         <section className="mt-4 rounded border border-neutral-300 p-3"><h2 className="docbar mb-1 font-bold">เงื่อนไขการชำระเงินและข้อตกลง (TERMS OF PAYMENT)</h2>
           <ol className="list-decimal space-y-0.5 pl-5">
-            <li>ชำระเงินมัดจำเพื่อล็อกคิววันงาน จำนวน {m.deposit.toLocaleString('en-US', { minimumFractionDigits: 2 })} บาท ณ วันที่ตกลงว่าจ้าง</li>
-            <li>ยอดคงเหลือ จำนวน {Math.max(0, b.totalPrice - m.deposit).toLocaleString('en-US', { minimumFractionDigits: 2 })} บาท ชำระในวันงานหลังเสร็จสิ้นภารกิจ</li>
+            <li>ชำระเงินมัดจำเพื่อล็อกคิววันงาน จำนวน {money(m.deposit)} บาท ณ วันที่ตกลงว่าจ้าง</li>
+            <li>ยอดคงเหลือ จำนวน {money(Math.max(0, b.totalPrice - m.deposit))} บาท ชำระในวันงานหลังเสร็จสิ้นภารกิจ</li>
             {(cfg.banks.length > 0 || cfg.promptpayId) && <li>การชำระเงิน: {[...cfg.banks.map((a) => `โอนผ่านบัญชี${a.bank} เลขที่บัญชี ${a.number} ชื่อบัญชี ${a.name}`), cfg.promptpayId ? `พร้อมเพย์${cfg.promptpayName ? ` ชื่อบัญชี ${cfg.promptpayName}` : ''}` : ''].filter(Boolean).join(' หรือ ')}</li>}
             <li>กรุณาส่งหลักฐานการโอนเงิน (สลิป) ผ่านหน้าชำระเงินของการจองนี้{site.line ? ` หรือทาง LINE` : ''}{site.phone ? ` หรือโทร ${site.phone}` : ''} เพื่อยืนยันคิวงาน</li>
             {type === 'quote' && extraTerms.map((x) => <li key={x}>{x}</li>)}
