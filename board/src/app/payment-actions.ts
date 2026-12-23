@@ -12,7 +12,7 @@ import { notifyAdmins } from '@/lib/notify';
 import { pushAdmin } from '@/lib/line';
 import { payToken, validPayToken } from '@/lib/paytoken';
 import { MAX_SLIP_BYTES, bookingMoney, storeSlip } from '@/lib/payments';
-import { paymentSchema, setSetting } from '@/lib/site-settings';
+import { issuerSchema, paymentSchema, setSetting } from '@/lib/site-settings';
 import { canPay } from '@/lib/payaccess';
 import type { FormState } from './actions';
 
@@ -96,4 +96,24 @@ export async function savePaymentConfig(_: FormState, fd: FormData): Promise<For
   await setSetting('payment', JSON.stringify(parsed.data));
   revalidatePath('/admin/payment'); revalidatePath('/booking/pay'); revalidatePath('/booking/success');
   return { ok: 'บันทึกวิธีชำระเงินแล้ว' };
+}
+
+/** Admin completes/corrects the event details printed on the documents. */
+export async function updateEventInfo(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: 'ไม่มีสิทธิ์' };
+  const id = fstr(fd.get('id') ?? '').slice(0, 30);
+  const f = (k: string, n: number) => fstr(fd.get(k) ?? '').trim().slice(0, n);
+  const hit = await db.update(bookings).set({ hostName: f('hostName', 120), eventName: f('eventName', 120), eventTime: f('eventTime', 200), venue: f('venue', 300) }).where(eq(bookings.id, id)).returning({ id: bookings.id });
+  if (!hit.length) return { error: 'ไม่พบการจอง' };
+  revalidatePath('/booking/admin'); revalidatePath('/booking/doc');
+  return { ok: 'บันทึกแล้ว' };
+}
+
+export async function saveIssuer(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: 'ไม่มีสิทธิ์' };
+  const parsed = issuerSchema.safeParse({ businessName: fstr(fd.get('businessName') ?? ''), email: fstr(fd.get('email') ?? ''), address: fstr(fd.get('address') ?? ''), signerName: fstr(fd.get('signerName') ?? '') });
+  if (!parsed.success) return { error: 'ตรวจสอบข้อมูล: ต้องมีชื่อธุรกิจ และข้อความไม่ยาวเกินกำหนด' };
+  await setSetting('issuer', JSON.stringify(parsed.data));
+  revalidatePath('/admin/payment'); revalidatePath('/booking/doc');
+  return { ok: 'บันทึกข้อมูลหัวเอกสารแล้ว' };
 }

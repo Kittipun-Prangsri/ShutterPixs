@@ -1,15 +1,15 @@
 import { notFound } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
-import { getPaymentConfig } from '@/lib/site-settings';
+import { getIssuer, getPaymentConfig } from '@/lib/site-settings';
 import { Form, Field } from '@/components/Form';
-import { savePaymentConfig } from '../../payment-actions';
+import { saveIssuer, savePaymentConfig } from '../../payment-actions';
 export const metadata = { title: 'วิธีชำระเงิน', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPayment() {
   const me = await currentUser();
   if (me?.role !== 'admin') notFound();
-  const c = await getPaymentConfig();
+  const [c, iss] = await Promise.all([getPaymentConfig(), getIssuer()]);
   return (
     <div className="space-y-6">
       <header><h1 className="text-2xl font-extrabold">วิธีชำระเงิน</h1>
@@ -29,6 +29,16 @@ export default async function AdminPayment() {
           <Field label="ชื่อบัญชีที่แสดงให้ลูกค้าตรวจ"><input name="promptpayName" maxLength={80} defaultValue={c.promptpayName} className="input" /></Field>
           <p className="text-xs text-muted">เลขพร้อมเพย์จะถูกฝังอยู่ใน QR ที่ลูกค้าเห็น ลองสแกนด้วยแอปธนาคารของคุณเองทุกครั้งที่เปลี่ยนค่า เพื่อตรวจชื่อผู้รับและยอด</p></fieldset>
       </Form>
+      <section aria-labelledby="iss-h" className="space-y-3">
+        <h2 id="iss-h" className="text-lg font-bold">ข้อมูลหัวเอกสาร (ใบจอง / ใบเสนอราคา)</h2>
+        <p className="text-sm text-muted">เบอร์โทรและ LINE ดึงจากค่าติดต่อของเว็บ (NEXT_PUBLIC_PHONE / NEXT_PUBLIC_LINE_URL) ส่วนด้านล่างเก็บในฐานข้อมูล</p>
+        <Form action={saveIssuer} submit="บันทึกหัวเอกสาร" className="card space-y-4 p-5">
+          <Field label="ชื่อธุรกิจที่พิมพ์บนเอกสาร"><input name="businessName" required maxLength={80} defaultValue={iss.businessName} className="input" /></Field>
+          <Field label="อีเมล (ไม่บังคับ)"><input name="email" type="email" maxLength={80} defaultValue={iss.email} className="input" /></Field>
+          <Field label="ที่อยู่ (ไม่บังคับ)"><input name="address" maxLength={200} defaultValue={iss.address} className="input" /></Field>
+          <Field label="ชื่อผู้เสนอราคา / ผู้ลงนาม (พิมพ์ใต้ช่องลงชื่อ)"><input name="signerName" maxLength={80} defaultValue={iss.signerName} className="input" /></Field>
+        </Form>
+      </section>
     </div>
   );
 }

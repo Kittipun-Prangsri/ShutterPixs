@@ -133,6 +133,10 @@ const bookingSchema = z.object({
   customerLineId: z.string().trim().max(50).optional(),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'เลือกวันที่'),
   details: z.string().trim().max(2000).optional(),
+  hostName: z.string().trim().max(120).optional(),
+  eventName: z.string().trim().max(120).optional(),
+  eventTime: z.string().trim().max(200).optional(),
+  venue: z.string().trim().max(300).optional(),
 });
 
 export async function createBooking(_: FormState, fd: FormData): Promise<FormState> {
@@ -163,6 +167,7 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
         id, userId: me?.id ?? null, packageId: pkg.id, customerName: p.data.customerName, customerPhone: p.data.customerPhone,
         customerLineId: p.data.customerLineId || null, eventType: pkg.eventType, eventDate,
         totalPrice: pkg.price, depositAmount: deposit, details: p.data.details ?? '',
+        hostName: p.data.hostName ?? '', eventName: p.data.eventName ?? '', eventTime: p.data.eventTime ?? '', venue: p.data.venue ?? '',
       }).onConflictDoNothing().returning({ id: bookings.id });
       return r.length ? ('ok' as const) : ('retry' as const);
     });

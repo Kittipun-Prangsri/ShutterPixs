@@ -62,3 +62,13 @@ export async function getPaymentConfig(): Promise<PaymentConfig> {
 }
 /** Deposit rounded UP to the next 100 baht (a clean number for the customer), never above the total. */
 export const depositFor = (total: number, percent: number) => Math.min(total, Math.ceil((total * percent) / 100 / 100) * 100);
+
+/** Who issues the documents. Phone / LINE come from the NEXT_PUBLIC_* contact env vars, so only name, email, address and signer live here. */
+export const issuerSchema = z.object({ businessName: z.string().trim().min(1).max(80), email: z.string().trim().max(80), address: z.string().trim().max(200), signerName: z.string().trim().max(80) });
+export type Issuer = z.infer<typeof issuerSchema>;
+export const ISSUER_DEFAULT: Issuer = { businessName: 'SHUTTER PIX PHOTOGRAPHY', email: '', address: '', signerName: '' };
+export async function getIssuer(): Promise<Issuer> {
+  const raw = await getSetting('issuer');
+  if (raw) { try { return issuerSchema.parse(JSON.parse(raw)); } catch { /* corrupt → defaults */ } }
+  return ISSUER_DEFAULT;
+}

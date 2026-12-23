@@ -48,8 +48,15 @@ body { background: var(--bg); color: var(--text); font-family: var(--font-thai),
 .rise { animation: rise .45s ease both; }
 @media (prefers-reduced-motion: reduce) { .rise { animation: none; } .btn { transition: none; } }
 
+@page { size: A4; margin: 10mm; }
+.doc .docbar { background: #1d4a52; color: #fff; }
+.doc h2.docbar { padding: .15rem .5rem; margin: -.1rem -.1rem .35rem; }
 @media print {
+  .doc, .doc * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { padding: 0 !important; max-width: none !important; }
+  .doc { box-shadow: none !important; padding: 0 !important; max-width: none !important; }
   header, footer, .no-print { display: none !important; }
+  .doc header { display: flex !important; }
   body { background: #fff !important; color: #000 !important; }
   .card { box-shadow: none !important; break-inside: avoid; }
 }

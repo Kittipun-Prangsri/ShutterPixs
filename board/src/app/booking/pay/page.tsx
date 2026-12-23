@@ -49,6 +49,16 @@ export default async function Pay({ searchParams }: { searchParams: Promise<{ id
         <div className="flex justify-between border-t border-line pt-2 text-base"><span className="font-semibold">ยอดคงเหลือ{m.depositDue <= 0 && ' (ชำระวันงาน/หลังเสร็จงาน)'}</span><b className="text-brand">{baht(m.remaining)}</b></div>
       </section>
 
+      {!cancelled && (
+        <section aria-labelledby="docs-h" className="card p-5 text-sm">
+          <h2 id="docs-h" className="font-bold">เอกสารของคุณ</h2>
+          <p className="mt-1 text-muted">เปิดดู พิมพ์ หรือบันทึกเป็น PDF ได้</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {([['booking', 'ใบจอง'], ['quote', 'ใบเสนอราคา / ใบแจ้งยอดมัดจำ']] as const).map(([ty, label]) => (
+              <a key={ty} href={`/booking/doc?id=${b.id}&type=${ty}${t ? `&t=${encodeURIComponent(t)}` : ''}`} target="_blank" rel="noopener" className="rounded-full bg-surface2 px-4 py-2 font-semibold hover:text-brand">{label}</a>))}
+          </div>
+        </section>)}
+
       {cancelled && <p role="status" className="card p-5 text-sm text-bad">การจองนี้ถูกยกเลิกแล้ว</p>}
       {paid && !cancelled && <p role="status" className="card p-5 text-sm text-ok">ชำระครบแล้ว ขอบคุณครับ 🙏</p>}
 

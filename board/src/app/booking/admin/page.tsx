@@ -11,7 +11,7 @@ import { asc, gte } from 'drizzle-orm';
 import { todayTH } from '@/lib/dates';
 import { cleanQ } from '@/lib/cleanq';
 import { Form, Field } from '@/components/Form';
-import { decidePayment, setDepositAmount } from '../../payment-actions';
+import { decidePayment, setDepositAmount, updateEventInfo } from '../../payment-actions';
 import { getPaymentConfig, depositFor } from '@/lib/site-settings';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'จัดการคิวจอง', robots: { index: false } };
@@ -71,7 +71,17 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
               <tr key={b.id} id={b.id} className="scroll-mt-24 border-t border-line align-top target:bg-brand/10">
                 <td className="p-3 font-mono text-xs">{b.id}</td>
                 <td className="p-3"><div className="font-semibold">{b.customerName}</div><div className="text-muted">{b.customerPhone}{b.customerLineId && ` · LINE ${b.customerLineId}`}</div></td>
-                <td className="p-3">{pkg}<div className="max-w-xs text-muted">{b.details}</div></td>
+                <td className="p-3">{pkg}<div className="max-w-xs text-muted">{b.details}</div>
+                  <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-brand">ข้อมูลงาน / เอกสาร</summary>
+                    <Form action={updateEventInfo} submit="บันทึกข้อมูลงาน" className="mt-2 space-y-1">
+                      <input type="hidden" name="id" value={b.id} />
+                      <input name="hostName" defaultValue={b.hostName} maxLength={120} placeholder="เจ้าภาพ / ผู้ว่าจ้าง" aria-label="เจ้าภาพ" className="input !py-1 text-xs" />
+                      <input name="eventName" defaultValue={b.eventName} maxLength={160} placeholder="ชื่องาน" aria-label="ชื่องาน" className="input !py-1 text-xs" />
+                      <input name="eventTime" defaultValue={b.eventTime} maxLength={120} placeholder="เวลา / กำหนดการ" aria-label="เวลา" className="input !py-1 text-xs" />
+                      <input name="venue" defaultValue={b.venue} maxLength={200} placeholder="สถานที่" aria-label="สถานที่" className="input !py-1 text-xs" />
+                    </Form>
+                    <div className="mt-2 flex gap-3"><a href={`/booking/doc?id=${b.id}&type=booking`} target="_blank" rel="noopener" className="text-brand underline">ใบจอง</a>
+                      <a href={`/booking/doc?id=${b.id}&type=quote`} target="_blank" rel="noopener" className="text-brand underline">ใบเสนอราคา</a></div></details></td>
                 <td className="p-3 whitespace-nowrap">{b.eventDate}</td>
                 <td className="p-3 whitespace-nowrap"><div>{baht(b.totalPrice)}</div>
                   <div className={`text-xs ${b.paidAmount >= b.totalPrice ? 'text-ok' : 'text-muted'}`}>{b.paidAmount >= b.totalPrice ? 'ชำระครบ' : `ชำระแล้ว ${baht(b.paidAmount)}`}</div>

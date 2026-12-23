@@ -81,11 +81,17 @@ export const bookings = board.table('bookings', {
   eventDate: text('event_date').notNull(), // YYYY-MM-DD
   totalPrice: integer('total_price').notNull(),
   paidAmount: integer('paid_amount').notNull().default(0), // deposit/payments received (confirmed slips + manual entries)
+  hostName: text('host_name').notNull().default(''),       // เจ้าภาพ / ผู้ว่าจ้าง as printed on documents
+  eventName: text('event_name').notNull().default(''),     // ชื่องาน / วาระ
+  eventTime: text('event_time').notNull().default(''),     // วัน-เวลา free text
+  venue: text('venue').notNull().default(''),              // สถานที่จัดงาน
+  quoteNo: text('quote_no'),                               // QT-YYYYMM-NNN, issued the first time the quotation is opened
+  quoteDate: text('quote_date'),                           // YYYY-MM-DD it was issued
   depositAmount: integer('deposit_amount'),               // snapshot at booking time; null on old rows → computed from the current deposit %
   status: bookingStatus('status').notNull().default('pending'),
   details: text('details').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('bookings_date_idx').on(t.eventDate), index('bookings_user_idx').on(t.userId)]);
+}, (t) => [index('bookings_date_idx').on(t.eventDate), index('bookings_user_idx').on(t.userId), uniqueIndex('bookings_quote_no_idx').on(t.quoteNo)]);
 
 // ───────── Payments ─────────
 // A customer-submitted transfer slip. Becomes money (bookings.paid_amount) only when an admin confirms it.

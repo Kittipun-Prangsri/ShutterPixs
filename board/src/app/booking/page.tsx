@@ -43,6 +43,15 @@ export default async function Booking({ searchParams }: { searchParams: Promise<
             <Field label="เบอร์โทร"><input name="customerPhone" required inputMode="tel" className="input" /></Field>
             <Field label="LINE ID (ถ้ามี)"><input name="customerLineId" className="input" /></Field>
             <Field label="วันที่จัดงาน"><input name="eventDate" type="date" required min={today} defaultValue={preDate} className="input" /></Field>
+            <details className="rounded-xl border border-line p-3">
+              <summary className="cursor-pointer text-sm font-medium text-muted">รายละเอียดงานสำหรับออกใบเสนอราคา (ไม่บังคับ)</summary>
+              <div className="mt-3 space-y-4">
+                <Field label="ชื่อเจ้าภาพ / ผู้ว่าจ้าง"><input name="hostName" maxLength={120} className="input" /></Field>
+                <Field label="ชื่องาน / วาระ (เช่น งานอุปสมบท นายสมชาย)"><input name="eventName" maxLength={120} className="input" /></Field>
+                <Field label="วัน-เวลา (เช่น พิธีเช้า 07.00 น. งานเลี้ยง 18.00 น.)"><input name="eventTime" maxLength={200} className="input" /></Field>
+                <Field label="สถานที่จัดงาน"><input name="venue" maxLength={300} className="input" /></Field>
+              </div>
+            </details>
             <Field label="รายละเอียดเพิ่มเติม"><textarea name="details" rows={3} className="input" /></Field>
           </Form>
         </aside>
