@@ -49,19 +49,20 @@ export async function pricedGroups(): Promise<Group[]> {
 /** How customers pay. Bank/PromptPay details are business data typed in by the admin (never in git). */
 export const paymentSchema = z.object({
   depositPercent: z.number().int().min(1).max(100),
+  depositFixed: z.number().int().min(0).max(1_000_000).default(0),
   banks: z.array(z.object({ bank: z.string().trim().min(1).max(40), number: z.string().trim().regex(/^[0-9][0-9\- ]{4,29}$/), name: z.string().trim().min(1).max(80) })).max(3),
   promptpayId: z.string().regex(/^(\d{10}|\d{13}|\d{15})?$/),
   promptpayName: z.string().trim().max(80),
 });
 export type PaymentConfig = z.infer<typeof paymentSchema>;
-export const PAYMENT_DEFAULT: PaymentConfig = { depositPercent: 30, banks: [], promptpayId: '', promptpayName: '' };
+export const PAYMENT_DEFAULT: PaymentConfig = { depositPercent: 30, depositFixed: 0, banks: [], promptpayId: '', promptpayName: '' };
 export async function getPaymentConfig(): Promise<PaymentConfig> {
   const raw = await getSetting('payment');
   if (raw) { try { return paymentSchema.parse(JSON.parse(raw)); } catch { /* corrupt → defaults */ } }
   return PAYMENT_DEFAULT;
 }
-/** Deposit rounded UP to the next 100 baht (a clean number for the customer), never above the total. */
-export const depositFor = (total: number, percent: number) => Math.min(total, Math.ceil((total * percent) / 100 / 100) * 100);
+/** A fixed baht amount (depositFixed > 0) wins over the percentage. Otherwise rounded UP to the next 100 baht (a clean number for the customer), never above the total. */
+export const depositFor = (total: number, percent: number, fixed = 0) => fixed > 0 ? Math.min(total, fixed) : Math.min(total, Math.ceil((total * percent) / 100 / 100) * 100);
 
 /** Who issues the documents. Phone / LINE come from the NEXT_PUBLIC_* contact env vars, so only name, email, address and signer live here. */
 export const issuerSchema = z.object({ businessName: z.string().trim().min(1).max(80), email: z.string().trim().max(80), address: z.string().trim().max(200), signerName: z.string().trim().max(80) });

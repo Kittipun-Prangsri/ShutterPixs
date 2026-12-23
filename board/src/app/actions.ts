@@ -151,7 +151,8 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
   if (!pkg) return { error: 'ไม่พบแพ็กเกจนี้' };
   const me = await currentUser();
   const day = eventDate.replaceAll('-', '');
-  const deposit = depositFor(pkg.price, (await getPaymentConfig()).depositPercent);
+  const payCfg = await getPaymentConfig();
+  const deposit = depositFor(pkg.price, payCfg.depositPercent, payCfg.depositFixed);
 
   // Check capacity and insert atomically. The advisory lock serialises concurrent bookings for the same date,
   // so two customers can never both take the last slot.

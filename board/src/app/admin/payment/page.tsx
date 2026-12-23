@@ -15,7 +15,8 @@ export default async function AdminPayment() {
       <header><h1 className="text-2xl font-extrabold">วิธีชำระเงิน</h1>
         <p className="text-sm text-muted">ข้อมูลนี้แสดงให้ลูกค้าเห็นหลังส่งคำขอจอง เก็บในฐานข้อมูล ไม่ถูกบันทึกในโค้ดหรือ git</p></header>
       <Form action={savePaymentConfig} submit="บันทึก" className="card space-y-5 p-5">
-        <Field label="ยอดมัดจำ (% ของราคารวม ปัดขึ้นเป็นหลักร้อย)"><input name="depositPercent" type="number" min={1} max={100} step={1} required defaultValue={c.depositPercent} className="input w-32" /></Field>
+        <Field label="ยอดมัดจำเป็นจำนวนเงินคงที่ (บาท) เช่น 1,000 — ใส่ 0 หากต้องการใช้เป็นเปอร์เซ็นต์"><input name="depositFixed" type="number" min={0} max={1000000} step={1} defaultValue={c.depositFixed} className="input w-40" /></Field>
+        <Field label="ยอดมัดจำ (% ของราคารวม ปัดขึ้นเป็นหลักร้อย — ใช้เมื่อไม่ได้ตั้งจำนวนเงินคงที่)"><input name="depositPercent" type="number" min={1} max={100} step={1} required defaultValue={c.depositPercent} className="input w-32" /></Field>
         <fieldset className="space-y-3"><legend className="font-bold">บัญชีธนาคาร (สูงสุด 3 บัญชี)</legend>
           {[1, 2, 3].map((i) => { const a = c.banks[i - 1]; return (
             <div key={i} className="grid gap-3 sm:grid-cols-3">

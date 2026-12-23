@@ -90,7 +90,7 @@ export async function savePaymentConfig(_: FormState, fd: FormData): Promise<For
     if (!bank || !number || !name) return { error: `บัญชีที่ ${i}: กรอกให้ครบทั้งธนาคาร เลขบัญชี และชื่อบัญชี หรือเว้นว่างทั้งแถว` };
     banks.push({ bank, number, name });
   }
-  const parsed = paymentSchema.safeParse({ depositPercent: Number(fd.get('depositPercent')), banks, promptpayId: digits(fstr(fd.get('promptpayId') ?? '')), promptpayName: fstr(fd.get('promptpayName') ?? '') });
+  const parsed = paymentSchema.safeParse({ depositPercent: Number(fd.get('depositPercent')), depositFixed: Number(fd.get('depositFixed') || 0), banks, promptpayId: digits(fstr(fd.get('promptpayId') ?? '')), promptpayName: fstr(fd.get('promptpayName') ?? '') });
   if (!parsed.success) return { error: 'ตรวจสอบข้อมูล: มัดจำ 1 – 100%, เลขบัญชีเป็นตัวเลข, พร้อมเพย์เป็นเบอร์มือถือ 10 หลัก หรือเลขบัตร/นิติบุคคล 13 หลัก หรือ e-wallet 15 หลัก' };
   if (!parsed.data.banks.length && !parsed.data.promptpayId) return { error: 'ตั้งอย่างน้อยหนึ่งวิธีชำระ: บัญชีธนาคารหรือพร้อมเพย์' };
   await setSetting('payment', JSON.stringify(parsed.data));

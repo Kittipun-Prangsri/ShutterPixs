@@ -26,7 +26,7 @@ export async function bookingMoney(id: string) {
   if (!row) return null;
   const { b } = row;
   const [cfg, pays] = await Promise.all([getPaymentConfig(), db.select().from(payments).where(eq(payments.bookingId, id)).orderBy(asc(payments.createdAt))]);
-  const deposit = b.depositAmount ?? depositFor(b.totalPrice, cfg.depositPercent);
+  const deposit = b.depositAmount ?? depositFor(b.totalPrice, cfg.depositPercent, cfg.depositFixed);
   const remaining = Math.max(0, b.totalPrice - b.paidAmount);
   const depositDue = Math.max(0, deposit - b.paidAmount);
   const pendingTotal = pays.filter((p) => p.status === 'pending').reduce((a, p) => a + p.amount, 0);

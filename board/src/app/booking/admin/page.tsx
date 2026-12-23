@@ -90,7 +90,7 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
                     <input name="paid" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.paidAmount} aria-label="ยอดที่รับแล้ว" className="input !w-24 !py-1 text-xs" />
                   </Form>
                   <form action={setDepositAmount} className="mt-2 flex items-center gap-1 text-xs text-muted"><input type="hidden" name="id" value={b.id} />มัดจำ
-                    <input name="deposit" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.depositAmount ?? depositFor(b.totalPrice, cfg.depositPercent)} aria-label="ยอดมัดจำ" className="input !w-24 !py-1 text-xs" />
+                    <input name="deposit" type="number" min={0} max={b.totalPrice} step={1} defaultValue={b.depositAmount ?? depositFor(b.totalPrice, cfg.depositPercent, cfg.depositFixed)} aria-label="ยอดมัดจำ" className="input !w-24 !py-1 text-xs" />
                     <button className="rounded-full bg-surface2 px-2 py-1 font-semibold hover:text-ink">ตั้ง</button></form>
                   {pays.filter((x) => x.bookingId === b.id).map((x) => (
                     <div key={x.id} className="mt-2 rounded-xl border border-line p-2 text-xs">
