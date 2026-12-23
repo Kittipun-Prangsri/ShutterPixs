@@ -14,7 +14,7 @@ export async function ensureQuoteNo(bookingId: string): Promise<{ no: string; da
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('quote-no'))`);
     const [again] = await tx.select({ no: bookings.quoteNo, date: bookings.quoteDate }).from(bookings).where(eq(bookings.id, bookingId)).limit(1);
     if (again?.no && again.date) return { no: again.no, date: again.date };
-    const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(bookings).where(sql`${bookings.quoteNo} like ${prefix + '%'}`);
+    const [{ n }] = await tx.select({ n: sql<number>`coalesce(max(substring(${bookings.quoteNo} from '[0-9]+$')::int), 0)` }).from(bookings).where(sql`${bookings.quoteNo} like ${prefix + '%'}`);
     const no = `${prefix}${String(n + 1).padStart(3, '0')}`;
     await tx.update(bookings).set({ quoteNo: no, quoteDate: today }).where(and(eq(bookings.id, bookingId), isNull(bookings.quoteNo)));
     return { no, date: today };

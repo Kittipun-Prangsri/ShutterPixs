@@ -11,7 +11,8 @@ import { asc, gte } from 'drizzle-orm';
 import { todayTH } from '@/lib/dates';
 import { cleanQ } from '@/lib/cleanq';
 import { Form, Field } from '@/components/Form';
-import { decidePayment, setDepositAmount, updateEventInfo } from '../../payment-actions';
+import { decidePayment, setDepositAmount, updateEventInfo, setBookingTest, deleteBooking, deleteTestBookings } from '../../payment-actions';
+import { ConfirmForm } from '@/components/ConfirmButton';
 import { getPaymentConfig, depositFor } from '@/lib/site-settings';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'จัดการคิวจอง', robots: { index: false } };
@@ -38,11 +39,14 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
   const [pays, cfg] = await Promise.all([rows.length ? db.select().from(payments).where(inArray(payments.bookingId, rows.map((r) => r.b.id))).orderBy(asc(payments.createdAt)) : Promise.resolve([]), getPaymentConfig()]);
   const [{ n: slipN }] = await db.select({ n: sql<number>`count(distinct ${payments.bookingId})::int` }).from(payments).where(eq(payments.status, 'pending'));
   const counts = Object.fromEntries((await db.select({ s: bookings.status, n: sql<number>`count(*)::int` }).from(bookings).groupBy(bookings.status)).map((r) => [r.s, r.n])) as Record<string, number>;
+  const [{ n: testN }] = await db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(eq(bookings.isTest, true));
   const blocks = await db.select().from(bookingBlocks).where(gte(bookingBlocks.date, todayTH())).orderBy(asc(bookingBlocks.date));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-extrabold">จัดการคิวจอง</h1>
-        <a href={`/booking/admin/export?year=${todayTH().slice(0, 4)}`} className="btn btn-ghost !py-2 text-sm">ดาวน์โหลด CSV ปี {todayTH().slice(0, 4)}</a></div>
+        <div className="flex flex-wrap items-center gap-2">
+          {testN > 0 && <ConfirmForm action={deleteTestBookings} message={`ลบรายการที่ทำเครื่องหมายทดสอบทั้งหมด ${testN} รายการ ถาวร? จะลบประวัติแจ้งโอนและสลิปด้วย ย้อนกลับไม่ได้`} className="btn btn-ghost !py-2 text-sm text-bad">ล้างรายการทดสอบ ({testN})</ConfirmForm>}
+          <a href={`/booking/admin/export?year=${todayTH().slice(0, 4)}`} className="btn btn-ghost !py-2 text-sm">ดาวน์โหลด CSV ปี {todayTH().slice(0, 4)}</a></div></div>
       <section className="card p-5">
         <h2 className="mb-3 font-bold">ปิดรับวัน (วันหยุด / ติดงานอื่น)</h2>
         <Form action={blockDate} submit="ปิดรับวันนี้" className="flex flex-wrap items-end gap-3">
@@ -69,7 +73,13 @@ export default async function BookingAdmin({ searchParams }: { searchParams: Pro
           <tbody>
             {rows.map(({ b, pkg }) => (
               <tr key={b.id} id={b.id} className="scroll-mt-24 border-t border-line align-top target:bg-brand/10">
-                <td className="p-3 font-mono text-xs">{b.id}</td>
+                <td className="p-3 font-mono text-xs">{b.id}
+                  {b.isTest && <div className="mt-1 inline-block rounded-full bg-warn/15 px-2 py-0.5 font-sans font-semibold text-warn">ทดสอบ</div>}
+                  <div className="mt-2 flex flex-col items-start gap-1 font-sans">
+                    <form action={setBookingTest}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="test" value={b.isTest ? '0' : '1'} />
+                      <button className="text-muted underline hover:text-ink">{b.isTest ? 'เอาเครื่องหมายทดสอบออก' : 'ทำเครื่องหมายว่าทดสอบ'}</button></form>
+                    {(b.isTest || b.status === 'cancelled') && <ConfirmForm action={deleteBooking} fields={{ id: b.id }} message={`ลบการจอง ${b.id} ถาวร? จะลบประวัติแจ้งโอนและสลิปด้วย ย้อนกลับไม่ได้`} className="text-bad underline">ลบการจองนี้</ConfirmForm>}
+                  </div></td>
                 <td className="p-3"><div className="font-semibold">{b.customerName}</div><div className="text-muted">{b.customerPhone}{b.customerLineId && ` · LINE ${b.customerLineId}`}</div></td>
                 <td className="p-3">{pkg}<div className="max-w-xs text-muted">{b.details}</div>
                   <details className="mt-2 text-xs"><summary className="cursor-pointer font-semibold text-brand">ข้อมูลงาน / เอกสาร</summary>

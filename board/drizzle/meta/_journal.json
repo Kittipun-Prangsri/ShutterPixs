@@ -127,6 +127,13 @@
       "when": 1798002505653,
       "tag": "0017_high_havok",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798010456588,
+      "tag": "0018_sturdy_thing",
+      "breakpoints": true
     }
   ]
 }

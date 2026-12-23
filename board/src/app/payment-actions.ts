@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { bookings, payments } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
@@ -15,6 +15,7 @@ import { payToken, validPayToken } from '@/lib/paytoken';
 import { MAX_SLIP_BYTES, bookingMoney, storeSlip } from '@/lib/payments';
 import { issuerSchema, paymentSchema, setSetting } from '@/lib/site-settings';
 import { canPay } from '@/lib/payaccess';
+import { remove } from '@/lib/storage';
 import type { FormState } from './actions';
 
 const digits = (s: string) => s.replace(/\D/g, '');
@@ -117,4 +118,40 @@ export async function saveIssuer(_: FormState, fd: FormData): Promise<FormState>
   await setSetting('issuer', JSON.stringify(parsed.data));
   revalidatePath('/admin/payment'); revalidatePath('/booking/doc');
   return { ok: 'บันทึกข้อมูลหัวเอกสารแล้ว' };
+}
+
+// ---- Trial bookings: mark, delete one, clear all ----
+const isAdmin2 = async () => (await currentUser())?.role === 'admin';
+const refreshBookings = () => { for (const p of ['/booking/admin', '/admin', '/booking', '/booking/calendar']) revalidatePath(p); };
+
+/** Delete bookings (payments cascade) and their private slip images. Callers pass only ids already checked as deletable. */
+async function purge(ids: string[]) {
+  if (!ids.length) return 0;
+  const slips = await db.select({ k: payments.slipKey }).from(payments).where(inArray(payments.bookingId, ids));
+  await db.delete(bookings).where(inArray(bookings.id, ids));
+  await Promise.all(slips.map((s) => remove(s.k).catch(() => {})));
+  return ids.length;
+}
+
+export async function setBookingTest(fd: FormData): Promise<void> {
+  if (!(await isAdmin2())) return;
+  const id = fstr(fd.get('id') ?? '').slice(0, 30);
+  await db.update(bookings).set({ isTest: fd.get('test') === '1' }).where(eq(bookings.id, id));
+  refreshBookings();
+}
+
+/** Only trial or cancelled bookings can be deleted, so a live customer booking can't be removed by a stray click. */
+export async function deleteBooking(fd: FormData): Promise<void> {
+  if (!(await isAdmin2())) return;
+  const id = fstr(fd.get('id') ?? '').slice(0, 30);
+  const [b] = await db.select({ id: bookings.id }).from(bookings).where(and(eq(bookings.id, id), or(eq(bookings.isTest, true), eq(bookings.status, 'cancelled')))).limit(1);
+  if (b) await purge([b.id]);
+  refreshBookings();
+}
+
+export async function deleteTestBookings(): Promise<void> {
+  if (!(await isAdmin2())) return;
+  const rows = await db.select({ id: bookings.id }).from(bookings).where(eq(bookings.isTest, true));
+  await purge(rows.map((r) => r.id));
+  refreshBookings();
 }

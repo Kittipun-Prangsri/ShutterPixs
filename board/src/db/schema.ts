@@ -92,6 +92,7 @@ export const bookings = board.table('bookings', {
   eventName: text('event_name').notNull().default(''),     // ชื่องาน / วาระ
   eventTime: text('event_time').notNull().default(''),     // วัน-เวลา free text
   venue: text('venue').notNull().default(''),              // สถานที่จัดงาน
+  isTest: boolean('is_test').notNull().default(false), // admin-marked trial booking: excluded from stats, deletable
   quoteNo: text('quote_no'),                               // QT-YYYYMM-NNN, issued the first time the quotation is opened
   quoteDate: text('quote_date'),                           // YYYY-MM-DD it was issued
   depositAmount: integer('deposit_amount'),               // snapshot at booking time; null on old rows → computed from the current deposit %

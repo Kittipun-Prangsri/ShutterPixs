@@ -24,7 +24,7 @@ export default async function Admin() {
   const today = todayTH(), ym = today.slice(0, 7);
   const [[m], upcoming] = await Promise.all([
     db.select({ n: sql<number>`count(*)::int`, sum: sql<number>`coalesce(sum(${bookings.totalPrice}), 0)::int`, paid: sql<number>`coalesce(sum(${bookings.paidAmount}), 0)::int` }).from(bookings)
-      .where(and(gte(bookings.eventDate, `${ym}-01`), lte(bookings.eventDate, `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`), inArray(bookings.status, ['confirmed', 'completed']))),
+      .where(and(gte(bookings.eventDate, `${ym}-01`), lte(bookings.eventDate, `${ym}-${String(daysInMonth(ym)).padStart(2, '0')}`), inArray(bookings.status, ['confirmed', 'completed']), eq(bookings.isTest, false))),
     db.select({ b: bookings, pkg: packages.name }).from(bookings).innerJoin(packages, eq(packages.id, bookings.packageId))
       .where(and(gte(bookings.eventDate, today), inArray(bookings.status, ['pending', 'confirmed']))).orderBy(asc(bookings.eventDate)).limit(5),
   ]);

@@ -12,9 +12,9 @@ export async function buildDigest(): Promise<{ text: string; jobs: number; pendi
   const today = todayTH(), tomorrow = addDays(today, 1);
   const [jobs, [p], [w]] = await Promise.all([
     db.select({ b: bookings, pkg: packages.name }).from(bookings).innerJoin(packages, eq(packages.id, bookings.packageId))
-      .where(and(eq(bookings.eventDate, tomorrow), inArray(bookings.status, ['pending', 'confirmed']))).orderBy(asc(bookings.createdAt)),
-    db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(and(eq(bookings.status, 'pending'), gte(bookings.eventDate, today))),
-    db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(and(inArray(bookings.status, ['pending', 'confirmed']), gte(bookings.eventDate, today), lte(bookings.eventDate, addDays(today, 7)))),
+      .where(and(eq(bookings.eventDate, tomorrow), eq(bookings.isTest, false), inArray(bookings.status, ['pending', 'confirmed']))).orderBy(asc(bookings.createdAt)),
+    db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(and(eq(bookings.status, 'pending'), eq(bookings.isTest, false), gte(bookings.eventDate, today))),
+    db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(and(inArray(bookings.status, ['pending', 'confirmed']), eq(bookings.isTest, false), gte(bookings.eventDate, today), lte(bookings.eventDate, addDays(today, 7)))),
   ]);
   if (!jobs.length && !p.n) return null;
   const lines = [`📅 สรุปประจำวัน ${today}`];
