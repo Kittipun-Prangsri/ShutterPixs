@@ -18,11 +18,13 @@ import { pricedGroups } from '@/lib/site-settings';
 export const dynamic = 'force-dynamic';
 
 // Work-type cards (Nimman-style): label, emoji, gradient
-const WORK: Record<string, { label: string; emoji: string; grad: string }> = {
-  wedding: { label: 'งานแต่ง', emoji: '💍', grad: 'linear-gradient(135deg,#6b4f33,#a98a62)' },
-  graduation: { label: 'งานรับปริญญา', emoji: '🎓', grad: 'linear-gradient(135deg,#1d4a52,#2f6b72)' },
-  ordination: { label: 'งานบวช', emoji: '🙏', grad: 'linear-gradient(135deg,#7a6020,#b8944d)' },
-  other: { label: 'พอร์ตเทรต / อื่น ๆ', emoji: '📷', grad: 'linear-gradient(135deg,#4a4540,#7d756b)' },
+// `cats` = gallery categories whose photos can illustrate the card; `href` = where "ดูแพ็กเกจ" goes (the matching rate-card group).
+const WORK: Record<string, { label: string; emoji: string; grad: string; cats: string[]; href: string }> = {
+  wedding: { label: 'งานแต่ง', emoji: '💍', grad: 'linear-gradient(135deg,#6b4f33,#a98a62)', cats: ['wedding', 'prewedding'], href: '/pricing#wedding-1' },
+  graduation: { label: 'งานรับปริญญา', emoji: '🎓', grad: 'linear-gradient(135deg,#1d4a52,#2f6b72)', cats: ['graduation'], href: '/pricing' },
+  ordination: { label: 'งานบวช', emoji: '🙏', grad: 'linear-gradient(135deg,#7a6020,#b8944d)', cats: ['ordination'], href: '/pricing#ordination' },
+  event: { label: 'งานอีเวนต์', emoji: '🎉', grad: 'linear-gradient(135deg,#2c4a5e,#5d8aa3)', cats: ['other'], href: '/pricing#event' },
+  other: { label: 'พอร์ตเทรต / อื่น ๆ', emoji: '📷', grad: 'linear-gradient(135deg,#4a4540,#7d756b)', cats: ['portrait', 'other'], href: '/booking' },
 };
 
 export default async function Home() {
@@ -38,6 +40,11 @@ export default async function Home() {
   // No landscape photos yet → fall back to any public photo (cropped toward the top, where faces usually are).
   const heroes = landscape.length ? landscape : await db.select({ key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images).where(imagePublic).orderBy(desc(images.createdAt)).limit(5);
   const order = Object.keys(WORK);
+  // One cover photo per work type: pinned first, then photos from featured albums, then newest; landscape only (the card is wide).
+  const coverRows = await db.select({ category: images.category, key: images.key, thumbKey: images.thumbKey, externalUrl: images.externalUrl }).from(images)
+    .where(sql`(${imagePublic}) and board.images.width >= board.images.height * 1.2`)
+    .orderBy(sql`board.images.hero_pinned desc`, sql`exists (select 1 from board.albums fa where fa.id = board.images.album_id and fa.featured) desc`, desc(images.createdAt)).limit(120).catch(() => []);
+  const cover = (type: string) => coverRows.find((r) => WORK[type].cats.includes(r.category));
   const work = starts.filter((w) => WORK[w.type]).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
   const prices = (await pricedGroups()).flatMap((g) => g.pkgs.map((p) => p.price));
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -75,9 +82,15 @@ export default async function Home() {
           <h2 id="work" className="mb-4 text-2xl font-extrabold text-brand">เลือกประเภทงาน</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {work.map((w) => (
-              <Link key={w.type} href={w.type === 'wedding' ? '/wedding' : '/booking'} className="group relative overflow-hidden rounded-3xl p-6 text-white shadow-lg ring-1 ring-black/5 transition hover:-translate-y-1" style={{ background: WORK[w.type].grad }}>
+              <Link key={w.type} href={WORK[w.type].href} className="group relative isolate flex min-h-44 flex-col justify-end overflow-hidden rounded-3xl p-6 text-white shadow-lg ring-1 ring-black/5 transition hover:-translate-y-1" style={{ background: WORK[w.type].grad }}>
+                {(() => { const c = cover(w.type); return c ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={imgSrc(c, 'thumb')} alt="" loading="lazy" decoding="async" className="absolute inset-0 -z-10 size-full object-cover object-[50%_30%] transition duration-500 group-hover:scale-105" />
+                    <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-black/75 via-black/30 to-black/5" />
+                  </>) : null; })()}
                 <div className="text-2xl font-extrabold drop-shadow">{WORK[w.type].label} {WORK[w.type].emoji}</div>
-                <div className="mt-2 text-sm text-white/90">เริ่มต้น {baht(w.from).replace('฿', '')} บาท</div>
+                <div className="mt-2 text-sm text-white/90 drop-shadow">เริ่มต้น {baht(w.from).replace('฿', '')} บาท</div>
                 <div className="mt-5 flex items-center gap-2 text-sm font-medium"><ListChecks className="size-4" />ดูแพ็กเกจ<ChevronRight className="ml-auto size-5 transition group-hover:translate-x-1" /></div>
               </Link>
             ))}
