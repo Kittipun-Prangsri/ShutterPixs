@@ -55,7 +55,7 @@ export async function submitSlip(_: FormState, fd: FormData): Promise<FormState>
   await notifyAdmins('payment-new', `แจ้งโอน${kindTh} ฿${amount.toLocaleString('th-TH')} ${b.customerName} (${id}) รอตรวจสลิป`, `/booking/admin#${id}`).catch(() => {});
   await pushAdmin(`💰 แจ้งโอน${kindTh}\nรหัส: ${id}\nยอดที่แจ้ง: ฿${amount.toLocaleString('th-TH')} (${method === 'promptpay' ? 'พร้อมเพย์' : 'โอนบัญชี'})\nลูกค้า: ${b.customerName} · ${b.customerPhone}\nงานวันที่: ${b.eventDate}\nตรวจสลิปและยืนยัน: ${SITE}/booking/admin#${id}`, slipFlex({ id, kind: m.kindNow, amount, method: method === 'promptpay' ? 'promptpay' : 'bank', name: b.customerName, phone: b.customerPhone, date: b.eventDate, pkg: m.pkg }, SITE));
   revalidatePath('/booking/pay'); revalidatePath('/booking/admin');
-  return { ok: 'ส่งสลิปแล้ว รอแอดมินตรวจสอบและยืนยัน' };
+  redirect(`/booking/pay/done?id=${id}&t=${encodeURIComponent(await payToken(id))}`);
 }
 
 /** Admin decision on one slip. Confirming adds the amount to paid_amount exactly once (guarded by status = 'pending'). */
