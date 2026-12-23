@@ -56,6 +56,7 @@ powershell -ExecutionPolicy Bypass -File scripts\restart.ps1
 | `NEXT_PUBLIC_SITE_URL` | `https://board.shutterpixsgallery.site` ใช้ใน sitemap, ตัวอย่างแชร์, ลิงก์ในบอท LINE |
 | `NEXT_PUBLIC_PHONE` `..._LINE_URL` `..._FACEBOOK_URL` `..._INSTAGRAM_URL` `..._TIKTOK_URL` | ช่องทางติดต่อ ถ้าเว้นว่างจะซ่อน |
 | `BOOKING_DAILY_CAPACITY` | จำนวนงานต่อวัน (ค่าเริ่มต้น 1) |
+| `SHOP_ADDRESS` `SHOP_MAP_URL` | ที่ตั้งและลิงก์แผนที่ (https) ที่บอท LINE ตอบเมื่อลูกค้าพิมพ์ "ที่ตั้ง/สาขา" อ่านตอนรัน ไม่ต้อง build ใหม่ ถ้าเว้นว่างบอทจะบอกว่าแอดมินจะส่งให้ |
 | `LINE_CHANNEL_ACCESS_TOKEN` `LINE_CHANNEL_SECRET` `LINE_ADMIN_USER_ID` | บอท LINE และแจ้งเตือนเจ้าของ ถ้าเว้นว่างบอทจะปิด |
 
 ตัวแปรที่ขึ้นต้น `NEXT_PUBLIC_` ถูกฝังตอน build ต้อง `npm run build` ใหม่ทุกครั้งที่แก้ **ห้ามใส่ความลับใน `.env.example` และห้าม commit `.env.local`**

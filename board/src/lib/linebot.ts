@@ -47,7 +47,7 @@ export async function buildReply(raw: string): Promise<BotReply> {
     const s = await priceSummary(type);
     return s ? `${TYPE_TH[type]}\n${s}\nดูรายละเอียดและจองคิว: ${link('/pricing')}` : `${TYPE_TH[type]}: ขอให้แอดมินส่งรายละเอียดให้นะครับ ระหว่างนี้ดูผลงานได้ที่ ${link('/gallery')}`;
   }
-  if (/ราคา|แพ็กเกจ|แพคเกจ|package|โปร/.test(t)) {
+  if (/ราคา|ค่าบริการ|ค่าใช้จ่าย|เรท|แพ็กเกจ|แพคเกจ|package|price|โปร/.test(t)) {
     const s = await priceSummary(); const text = s ? `แพ็กเกจของเรา\n${s}\nดูรายละเอียดทั้งหมด: ${link('/pricing')}` : `ดูแพ็กเกจได้ที่ ${link('/pricing')}`;
     const flex = packagesFlex(await activePackages(), SITE);
     return flex ? { text, flex } : text;
@@ -60,6 +60,12 @@ export async function buildReply(raw: string): Promise<BotReply> {
     return flex ? { text, flex } : text;
   }
   if (/ผลงาน|portfolio|รูป/.test(t)) return `ดูผลงานได้ที่ ${link('/gallery')}`;
+  if (/รีวิว|review|เสียงจากลูกค้า/.test(t)) return `ดูรีวิวจากลูกค้าได้ที่ ${link('/pricing')} (เลื่อนลงที่ "เสียงจากลูกค้า")`;
+  if (/ที่ตั้ง|สาขา|แผนที่|ที่อยู่|เดินทาง|location|map/.test(t)) {
+    const addr = (process.env.SHOP_ADDRESS || '').trim(), map = (process.env.SHOP_MAP_URL || '').trim();
+    return addr || map ? `ที่ตั้ง ShutterPixs${addr ? `\n${addr}` : ''}${map.startsWith('https://') ? `\nแผนที่: ${map}` : ''}` : `ขอให้แอดมินส่งแผนที่และที่ตั้งให้นะครับ ระหว่างนี้ดูผลงานและแพ็กเกจได้ที่ ${link('/')}`;
+  }
+  if (/เว็บ|website|เว็บไซต์/.test(t)) return `เว็บไซต์ ShutterPixs: ${link('/')}\nจองออนไลน์: ${link('/booking')}`;
   return `ขอบคุณที่ติดต่อ ShutterPixs ครับ 📸 ได้รับข้อความแล้ว แอดมินจะตอบกลับโดยเร็ว\nระหว่างนี้พิมพ์ "ราคา" หรือ "คิว" เพื่อดูข้อมูลได้ทันที หรือจองออนไลน์: ${link('/booking')}`;
 }
 
