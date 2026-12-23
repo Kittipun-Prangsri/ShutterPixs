@@ -7,6 +7,7 @@ import type { BotReply } from './line';
 import { packagesFlex, queueFlex } from './lineflex';
 import { monthAvailability } from './availability';
 import { addMonths, todayTH } from './dates';
+import { reviewStats } from './reviews';
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 const link = (p: string) => (SITE ? `${SITE}${p}` : p);
@@ -60,7 +61,11 @@ export async function buildReply(raw: string): Promise<BotReply> {
     return flex ? { text, flex } : text;
   }
   if (/ผลงาน|portfolio|รูป/.test(t)) return `ดูผลงานได้ที่ ${link('/gallery')}`;
-  if (/รีวิว|review|เสียงจากลูกค้า/.test(t)) return `ดูรีวิวจากลูกค้าได้ที่ ${link('/pricing')} (เลื่อนลงที่ "เสียงจากลูกค้า")`;
+  if (/รีวิว|review|เสียงจากลูกค้า/.test(t)) {
+    let n = 0, avg = 0; try { ({ count: n, avg } = await reviewStats()); } catch { /* best effort */ }
+    return n > 0 ? `ลูกค้าให้คะแนนเฉลี่ย ${avg.toFixed(1)}/5 จาก ${n} รีวิว ⭐\nอ่านรีวิวทั้งหมด: ${link('/#reviews-h')}`
+      : `ยังไม่มีรีวิวที่เผยแพร่ครับ 😊 ถ้าเคยใช้บริการแล้ว สามารถเขียนรีวิวได้ที่ ${link('/booking/mine')}\nดูผลงานของเรา: ${link('/gallery')}`;
+  }
   if (/ที่ตั้ง|สาขา|แผนที่|ที่อยู่|เดินทาง|location|map/.test(t)) {
     const addr = (process.env.SHOP_ADDRESS || '').trim(), map = (process.env.SHOP_MAP_URL || '').trim();
     return addr || map ? `ที่ตั้ง ShutterPixs${addr ? `\n${addr}` : ''}${map.startsWith('https://') ? `\nแผนที่: ${map}` : ''}` : `ขอให้แอดมินส่งแผนที่และที่ตั้งให้นะครับ ระหว่างนี้ดูผลงานและแพ็กเกจได้ที่ ${link('/')}`;
