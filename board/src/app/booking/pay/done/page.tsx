@@ -5,6 +5,7 @@ import { baht } from '@/lib/format';
 import { bookingMoney } from '@/lib/payments';
 import { canPay } from '@/lib/payaccess';
 import { site } from '@/lib/site';
+import { thaiDate } from '@/lib/docs';
 export const metadata = { title: 'ส่งสลิปแล้ว', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export default async function PayDone({ searchParams }: { searchParams: Promise<
   const steps: [string, string, 'done' | 'now' | 'todo'][] = [
     ['ส่งสลิปแล้ว', `ได้รับยอด ${baht(last.amount)} เรียบร้อย`, 'done'],
     ['ทีมงานตรวจสอบสลิป', 'โดยปกติใช้เวลาไม่นาน เราจะแจ้งผลให้ทราบ', confirmed ? 'done' : rejected ? 'todo' : 'now'],
-    ['ยืนยันคิววันงาน', `วันที่ ${b.eventDate}`, confirmed ? 'done' : 'todo'],
+    ['ยืนยันคิววันงาน', `วัน${thaiDate(b.eventDate, true)}`, confirmed ? 'done' : 'todo'],
   ];
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -40,7 +41,10 @@ export default async function PayDone({ searchParams }: { searchParams: Promise<
               <div><p className={`font-semibold ${st === 'todo' ? 'text-muted' : ''}`}>{title}</p><p className="text-sm text-muted">{sub}</p></div>
             </li>))}
         </ol>
-        {m.remaining > 0 && <p className="mt-4 rounded-xl bg-surface2 p-3 text-sm">ยอดคงเหลือ <b className="text-brand">{baht(Math.max(0, m.remaining - m.pendingTotal))}</b> ชำระในวันงานหลังเสร็จสิ้นภารกิจ</p>}
+        {m.remaining > 0 && (() => { const left = Math.max(0, m.remaining - m.pendingTotal); return (
+          <p className="mt-4 rounded-xl bg-surface2 p-3 text-sm">{left > 0
+            ? <>ยอดคงเหลือ <b className="text-brand">{baht(left)}</b> ชำระในวันงานหลังเสร็จสิ้นภารกิจ</>
+            : <>ยอดที่โอนครอบคลุมราคาเต็มแล้ว ไม่มียอดค้างชำระ (รอทีมงานยืนยันสลิป)</>}</p>); })()}
       </section>
 
       <section aria-labelledby="doc-h" className="card p-5">
