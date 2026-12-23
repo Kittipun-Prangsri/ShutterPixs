@@ -140,6 +140,9 @@ const bookingSchema = z.object({
 });
 
 export async function createBooking(_: FormState, fd: FormData): Promise<FormState> {
+  // Anti-bot: a filled honeypot or a submit < 2s after the form rendered is never a person. Generic message, no hint.
+  const opened = Number(fd.get('ts'));
+  if (fstr(fd.get('website') ?? '').trim() || (Number.isFinite(opened) && opened > 0 && Date.now() - opened < 2000)) return { error: 'ไม่สามารถส่งคำขอได้ กรุณาลองอีกครั้ง' };
   if (!rateLimit(`book:${await ip()}`, 5, 60 * 60_000)) return { error: 'จองถี่เกินไป ลองใหม่ภายหลัง' };
   const p = bookingSchema.safeParse(formObj(fd));
   if (!p.success) return { error: first(p.error) };

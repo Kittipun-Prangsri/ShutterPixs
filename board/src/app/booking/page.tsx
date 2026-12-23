@@ -11,7 +11,7 @@ import { Form, Field } from '@/components/Form';
 import { createBooking } from '../actions';
 export const metadata: Metadata = { title: 'จองช่างภาพ' };
 export const dynamic = 'force-dynamic';
-const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 อื่น ๆ' };
+const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', event: '🎉 อีเวนต์', other: '📷 อื่น ๆ' };
 
 export default async function Booking({ searchParams }: { searchParams: Promise<{ date?: string; pkg?: string }> }) {
   const sp = await searchParams; const pre = sp.date;
@@ -38,6 +38,9 @@ export default async function Booking({ searchParams }: { searchParams: Promise<
         <aside id="form" className="card h-fit p-6 lg:sticky lg:top-24">
           <h2 className="mb-4 text-lg font-bold">แบบฟอร์มจอง</h2>
           <Form action={createBooking} submit="ส่งคำขอจอง">
+            {/* Bot traps: humans never see or fill this field, and can't submit within ~2s of the page rendering. */}
+            <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><label>เว็บไซต์ (ห้ามกรอก)<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+            <input type="hidden" name="ts" value={Date.now()} />
             <Field label="แพ็กเกจ"><select name="packageId" required defaultValue={prePkg} className="input">{Object.entries(TYPE).map(([t, label]) => { const list = pkgs.filter((p) => p.eventType === t); return list.length ? <optgroup key={t} label={label}>{list.map((p) => <option key={p.id} value={p.id}>{p.name} — {baht(p.price)}</option>)}</optgroup> : null; })}</select></Field>
             <Field label="ชื่อผู้จอง"><input name="customerName" required defaultValue={me?.displayName} className="input" /></Field>
             <Field label="เบอร์โทร"><input name="customerPhone" required inputMode="tel" className="input" /></Field>

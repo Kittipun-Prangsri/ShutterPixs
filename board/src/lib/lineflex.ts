@@ -1,7 +1,7 @@
 /** LINE Flex Message builders (pure functions, no I/O). Return null when the site URL is not https (LINE rejects other links). */
 export type Flex = Record<string, unknown>;
 const BRAND = '#1d4a52', ACCENT = '#7a5a3a', MUTED = '#6a6459';
-const TYPE_LABEL: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 งานอื่น ๆ' };
+const TYPE_LABEL: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', event: '🎉 อีเวนต์', other: '📷 งานอื่น ๆ' };
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`;
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const base = (site: string) => { const s = site.replace(/\/$/, ''); return s.startsWith('https://') ? s : null; };

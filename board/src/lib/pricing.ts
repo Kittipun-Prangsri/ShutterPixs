@@ -1,7 +1,7 @@
 /** Single source of truth for the public rate card. `npm run db:seed` syncs these into the bookable `packages` table. */
 export type Pkg = { name: string; label: string; price: number; tag?: string; time: string; hours?: string; blurb: string; bullets?: string[]; badge?: string; featured?: boolean };
 export type Group = {
-  id: string; eventType: 'wedding' | 'ordination'; title: string; subtitle: string; pkgs: Pkg[];
+  id: string; eventType: 'wedding' | 'ordination' | 'event'; title: string; subtitle: string; pkgs: Pkg[];
   includesTitle?: string; includes?: string[]; addons?: { text: string; price?: string }[]; terms?: string[];
 };
 

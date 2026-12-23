@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { packages } from '@/db/schema';
+import { bookings, packages } from '@/db/schema';
 import { currentUser } from '@/lib/auth';
 import { fstr } from '@/lib/cleanq';
 import { GROUPS } from '@/lib/pricing';
@@ -53,4 +53,37 @@ export async function saveAddons(_: FormState, fd: FormData): Promise<FormState>
   await setSetting('addons', JSON.stringify(out));
   refresh();
   return { ok: 'บันทึกราคาบริการเสริมแล้ว' };
+}
+
+/** Create or edit an admin-made package. These always belong to the "event" category. */
+export async function saveCustomPackage(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await admin())) return { error: 'ไม่มีสิทธิ์' };
+  const f = (k: string, n: number) => fstr(fd.get(k) ?? '').trim().slice(0, n);
+  const id = Number(fd.get('id') || 0), name = f('name', 80), label = f('label', 60), timeText = f('timeText', 80), hoursText = f('hoursText', 80), blurb = f('blurb', 200);
+  const bullets = fstr(fd.get('bullets') ?? '').split('\n').map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, 12).join('\n');
+  const price = Number(fstr(fd.get('price') ?? '').replace(/,/g, ''));
+  if (!name) return { error: 'กรอกชื่อแพ็กเกจ' };
+  if (!timeText) return { error: 'กรอกช่วงเวลา/รายละเอียดการทำงาน เช่น 09:00 – 17:00 น.' };
+  if (!Number.isInteger(price) || price < 0 || price > 1_000_000) return { error: 'ราคาต้องเป็นจำนวนเต็ม 0 – 1,000,000 บาท' };
+  if (GROUPS.some((g) => g.pkgs.some((x) => x.name === name))) return { error: 'ชื่อนี้ซ้ำกับแพ็กเกจหลักของร้าน' };
+  const dup = await db.select({ id: packages.id }).from(packages).where(id ? and(eq(packages.name, name), ne(packages.id, id)) : eq(packages.name, name)).limit(1);
+  if (dup.length) return { error: 'มีแพ็กเกจชื่อนี้อยู่แล้ว' };
+  const values = { name, label, timeText, hoursText, blurb, bullets, price, active: fd.get('active') === 'on', description: `${label || name} · ${timeText}${blurb ? ` — ${blurb}` : ''}` };
+  if (id) {
+    const hit = await db.update(packages).set(values).where(and(eq(packages.id, id), eq(packages.custom, true))).returning({ id: packages.id });
+    if (!hit.length) return { error: 'ไม่พบแพ็กเกจ (แก้ได้เฉพาะแพ็กเกจที่เพิ่มเอง)' };
+  } else await db.insert(packages).values({ ...values, eventType: 'event', custom: true });
+  refresh();
+  return { ok: id ? 'บันทึกแล้ว' : 'เพิ่มแพ็กเกจแล้ว' };
+}
+
+/** Delete only a custom package nobody has booked; otherwise it should just be switched off. */
+export async function deleteCustomPackage(fd: FormData): Promise<void> {
+  if (!(await admin())) return;
+  const id = Number(fd.get('id'));
+  if (!Number.isInteger(id) || id < 1) return;
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(bookings).where(eq(bookings.packageId, id));
+  if (n > 0) { await db.update(packages).set({ active: false }).where(and(eq(packages.id, id), eq(packages.custom, true))); }
+  else await db.delete(packages).where(and(eq(packages.id, id), eq(packages.custom, true)));
+  refresh();
 }

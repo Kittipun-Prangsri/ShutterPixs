@@ -6,10 +6,10 @@ import { currentUser } from '@/lib/auth';
 import { GROUPS } from '@/lib/pricing';
 import { addonKey, getAddonPrices, getTravel } from '@/lib/site-settings';
 import { Form, Field } from '@/components/Form';
-import { saveAddons, saveTravel, updatePackage } from '../../pricing-actions';
+import { deleteCustomPackage, saveAddons, saveCustomPackage, saveTravel, updatePackage } from '../../pricing-actions';
 export const metadata = { title: 'แก้ไขราคา', robots: { index: false } };
 export const dynamic = 'force-dynamic';
-const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', other: '📷 อื่น ๆ' };
+const TYPE: Record<string, string> = { wedding: '💍 งานแต่ง', ordination: '🙏 งานบวช', graduation: '🎓 รับปริญญา', event: '🎉 อีเวนต์', other: '📷 อื่น ๆ' };
 
 export default async function AdminPricing() {
   const me = await currentUser();
@@ -31,8 +31,15 @@ export default async function AdminPricing() {
               <Field label="ราคา (บาท)"><input name="price" type="number" inputMode="numeric" min={0} max={1000000} step={1} required defaultValue={p.price} className="input w-36" /></Field>
               <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.active} className="size-4" />เปิดขาย</label>
             </Form>
+            {p.custom && (
+              <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold text-brand">แก้ไขรายละเอียด / ลบ</summary>
+                <PkgFields p={p} />
+                <form action={deleteCustomPackage} className="mt-2"><input type="hidden" name="id" value={p.id} />
+                  <button className="text-xs text-bad underline">ลบแพ็กเกจนี้ (ถ้ามีการจองแล้วจะปิดขายแทน)</button></form></details>)}
           </article>
         ))}
+        <article className="card p-4"><h3 className="font-bold">➕ เพิ่มแพ็กเกจใหม่ (หมวดอีเวนต์)</h3>
+          <PkgFields /></article>
         {!pkgs.length && <p className="card p-6 text-muted">ยังไม่มีแพ็กเกจ (รัน npm run db:seed)</p>}
         <p className="text-xs text-muted">ถ้าปิดการขาย แพ็กเกจจะหายจากหน้าราคา ฟอร์มจอง และบอท LINE แต่การจองเดิมไม่กระทบ</p>
       </section>
@@ -62,5 +69,24 @@ export default async function AdminPricing() {
         </Form>
       </section>
     </div>
+  );
+}
+
+type PkgRow = typeof packages.$inferSelect;
+function PkgFields({ p }: { p?: PkgRow }) {
+  return (
+    <Form action={saveCustomPackage} submit={p ? 'บันทึกรายละเอียด' : 'เพิ่มแพ็กเกจ'} className="mt-3 space-y-3">
+      {p && <input type="hidden" name="id" value={p.id} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="ชื่อแพ็กเกจ (ไม่ซ้ำกัน)"><input name="name" required maxLength={80} defaultValue={p?.name} className="input" placeholder="เช่น Event Half Day" /></Field>
+        <Field label="ชื่อสั้นบนการ์ด"><input name="label" maxLength={60} defaultValue={p?.label} className="input" placeholder="เช่น ครึ่งวัน" /></Field>
+        <Field label="ช่วงเวลา"><input name="timeText" required maxLength={80} defaultValue={p?.timeText} className="input" placeholder="เช่น 09:00 – 13:00 น." /></Field>
+        <Field label="จำนวนชั่วโมง (ไม่บังคับ)"><input name="hoursText" maxLength={80} defaultValue={p?.hoursText} className="input" placeholder="เช่น 4 ชั่วโมง" /></Field>
+        <Field label="ราคา (บาท)"><input name="price" type="number" inputMode="numeric" min={0} max={1000000} step={1} required defaultValue={p?.price} className="input" /></Field>
+        <label className="flex items-center gap-2 pt-6 text-sm"><input type="checkbox" name="active" defaultChecked={p ? p.active : true} className="size-4" />เปิดขาย</label>
+      </div>
+      <Field label="คำอธิบายสั้น (ไม่เกิน 200 ตัวอักษร)"><input name="blurb" maxLength={200} defaultValue={p?.blurb} className="input" /></Field>
+      <Field label="สิ่งที่ได้รับ (พิมพ์ทีละบรรทัด สูงสุด 12 ข้อ — แสดงบนการ์ดและในขอบเขตงานของใบเสนอราคา)"><textarea name="bullets" rows={4} defaultValue={p?.bullets} className="input" /></Field>
+    </Form>
   );
 }

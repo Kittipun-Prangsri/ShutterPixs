@@ -34,7 +34,7 @@ export default async function Pricing() {
             {g.pkgs.map((p) => (
               <article key={p.name} className={`card relative flex flex-col p-5 ${p.featured ? 'ring-2 ring-brand' : ''}`}>
                 {p.badge && <span className="absolute -top-3 right-4 inline-flex items-center gap-1 rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-on-brand"><Star className="size-3" />{p.badge}</span>}
-                <p className="text-xs font-bold uppercase tracking-wider text-brand-2">{p.tag ? `${g.id === 'ordination' ? 'No.' : 'Package'} ${p.tag}` : g.id === 'wedding-video' ? 'Video' : 'Photo Team'}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-2">{p.tag ? `${g.id === 'ordination' ? 'No.' : 'Package'} ${p.tag}` : g.id === 'wedding-video' ? 'Video' : g.id === 'event' ? 'Event' : 'Photo Team'}</p>
                 <h3 className="mt-1 text-lg font-extrabold">{p.label}</h3>
                 <p className="mt-1 text-sm text-muted">{p.blurb}</p>
                 <p className="mt-3 flex items-start gap-1.5 text-sm"><Clock className="mt-0.5 size-4 shrink-0 text-brand" /><span>{p.time}{p.hours && <span className="block text-xs text-muted">{p.hours}</span>}</span></p>

@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { and, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { packages } from '@/db/schema';
 import { baht } from '@/lib/format';
 import { bahtText } from '@/lib/baht-text';
 import { bookingMoney } from '@/lib/payments';
@@ -24,7 +27,9 @@ export default async function Doc({ searchParams }: { searchParams: Promise<{ id
   const m = await bookingMoney(id); if (!m) notFound();
   const { booking: b, cfg } = m;
   const [issuer, q] = await Promise.all([getIssuer(), type === 'quote' ? ensureQuoteNo(id) : Promise.resolve(null)]);
-  const grp = GROUPS.find((g) => g.pkgs.some((p) => p.name === m.pkg)), spkg = grp?.pkgs.find((p) => p.name === m.pkg);
+  const [cp] = await db.select().from(packages).where(and(eq(packages.name, m.pkg), eq(packages.custom, true))).limit(1);
+  const grp = GROUPS.find((g) => g.pkgs.some((p) => p.name === m.pkg)),
+    spkg = cp ? { label: cp.label || cp.name, time: cp.timeText, hours: cp.hoursText || undefined, bullets: cp.bullets ? cp.bullets.split('\n').filter(Boolean) : undefined } : grp?.pkgs.find((p) => p.name === m.pkg);
   const scope = [...(spkg?.bullets ?? []), ...(grp?.includes ?? [])];
   const extraTerms = (grp?.terms ?? []).filter((x) => !/มัดจำ|ชำระ|ค่าเดินทาง/.test(x));
   const paid = b.paidAmount, depositPaid = paid > 0, after = Math.max(0, b.totalPrice - (depositPaid ? paid : m.deposit));

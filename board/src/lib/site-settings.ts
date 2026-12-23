@@ -1,5 +1,5 @@
 import 'server-only';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { packages, settings } from '@/db/schema';
@@ -38,11 +38,17 @@ export async function pricedGroups(): Promise<Group[]> {
   try {
     const [rows, addons] = await Promise.all([db.select({ name: packages.name, price: packages.price, active: packages.active }).from(packages), getAddonPrices()]);
     const by = new Map(rows.map((r) => [r.name, r]));
-    return GROUPS.map((g) => ({
+    const custom = await db.select().from(packages).where(and(eq(packages.custom, true), eq(packages.active, true))).orderBy(asc(packages.price), asc(packages.id));
+    const eventGroup: Group[] = custom.length ? [{
+      id: 'event', eventType: 'event', title: 'อีเวนต์', subtitle: 'ถ่ายภาพงานอีเวนต์ งานเลี้ยง สัมมนา และงานองค์กร — ราคาตามแพ็กเกจด้านล่าง',
+      pkgs: custom.map((c) => ({ name: c.name, label: c.label || c.name, price: c.price, time: c.timeText, hours: c.hoursText || undefined, blurb: c.blurb,
+        bullets: c.bullets ? c.bullets.split('\n').map((x) => x.trim()).filter(Boolean) : undefined })),
+    }] : [];
+    return [...GROUPS.map((g) => ({
       ...g,
       pkgs: g.pkgs.filter((p) => by.get(p.name)?.active !== false).map((p) => ({ ...p, price: by.get(p.name)?.price ?? p.price })),
       addons: g.addons?.map((a) => ({ ...a, price: a.price !== undefined ? (addons[addonKey(g, a.text)] ?? a.price) : a.price })),
-    })).filter((g) => g.pkgs.length > 0);
+    })).filter((g) => g.pkgs.length > 0), ...eventGroup];
   } catch { return GROUPS; }
 }
 

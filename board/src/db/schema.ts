@@ -68,6 +68,13 @@ export const packages = board.table('packages', {
   price: integer('price').notNull(),
   description: text('description').notNull().default(''),
   active: boolean('active').notNull().default(true),
+  // Admin-created packages (category "event"): the rate-card text lives here instead of in src/lib/pricing.ts.
+  custom: boolean('custom').notNull().default(false),
+  label: text('label').notNull().default(''),
+  timeText: text('time_text').notNull().default(''),
+  hoursText: text('hours_text').notNull().default(''),
+  blurb: text('blurb').notNull().default(''),
+  bullets: text('bullets').notNull().default(''), // one item per line
 });
 
 export const bookings = board.table('bookings', {

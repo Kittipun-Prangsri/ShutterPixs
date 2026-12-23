@@ -15,7 +15,7 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 const link = (p: string) => (SITE ? `${SITE}${p}` : p);
 const STATUS_TH = { pending: 'รอยืนยัน', confirmed: 'ยืนยันแล้ว', completed: 'เสร็จสิ้น', cancelled: 'ยกเลิก' } as const;
 const BOOKING_ID = /SP-\d{8}-\d{6}/i;
-const TYPE_TH: Record<string, string> = { wedding: 'งานแต่ง', ordination: 'งานบวช', graduation: 'งานรับปริญญา', other: 'งานอื่น ๆ' };
+const TYPE_TH: Record<string, string> = { wedding: 'งานแต่ง', ordination: 'งานบวช', graduation: 'งานรับปริญญา', event: 'งานอีเวนต์', other: 'งานอื่น ๆ' };
 
 export const WELCOME = `สวัสดีครับ ยินดีต้อนรับสู่ ShutterPixs 📸\nพิมพ์ "ราคา" เพื่อดูแพ็กเกจ, "คิว" เพื่อดูวันว่าง หรือส่งรหัสจอง (SP-xxxxxxxx-xxxxxx) เพื่อเช็กสถานะ\nจองออนไลน์: ${link('/booking')}`;
 
@@ -32,7 +32,7 @@ async function priceSummary(type?: string) {
 async function activePackages() {
   return db.select({ name: packages.name, price: packages.price, eventType: packages.eventType, description: packages.description }).from(packages)
     .where(eq(packages.active, true)).orderBy(asc(packages.price)).then((rows) => {
-      const rank = (t: string) => { const i = ['wedding', 'ordination', 'graduation'].indexOf(t); return i < 0 ? 9 : i; };
+      const rank = (t: string) => { const i = ['wedding', 'ordination', 'graduation', 'event'].indexOf(t); return i < 0 ? 9 : i; };
       return rows.sort((a, b) => rank(a.eventType) - rank(b.eventType) || a.price - b.price);   // weddings first, cheapest first within a type
     });
 }
@@ -45,7 +45,7 @@ export async function buildReply(raw: string): Promise<BotReply> {
     // Only coarse info over LINE (no name/phone): the booking id alone must not expose personal data.
     return b ? `การจอง ${id}\nแพ็กเกจ: ${b.pkg}\nวันที่: ${b.date}\nสถานะ: ${STATUS_TH[b.status]}\nรายละเอียดเพิ่มเติมเช็กได้ที่ ${link('/booking/status')} (ใช้รหัสจองและเบอร์โทร)` : `ไม่พบรหัสจอง ${id} กรุณาตรวจสอบรหัสอีกครั้ง หรือรอแอดมินติดต่อกลับครับ`;
   }
-  const kinds: [RegExp, string][] = [[/แต่ง|wedding/, 'wedding'], [/บวช|อุปสมบท/, 'ordination'], [/ปริญญา|เรียนจบ|graduat/, 'graduation']];
+  const kinds: [RegExp, string][] = [[/แต่ง|wedding/, 'wedding'], [/บวช|อุปสมบท/, 'ordination'], [/ปริญญา|เรียนจบ|graduat/, 'graduation'], [/อีเวนต์|อีเว้นท์|อีเว้น|event|สัมมนา|งานเลี้ยง/, 'event']];
   for (const [re, type] of kinds) if (re.test(t)) {
     const s = await priceSummary(type);
     return s ? `${TYPE_TH[type]}\n${s}\nดูรายละเอียดและจองคิว: ${link('/pricing')}` : `${TYPE_TH[type]}: ขอให้แอดมินส่งรายละเอียดให้นะครับ ระหว่างนี้ดูผลงานได้ที่ ${link('/gallery')}`;
